@@ -145,6 +145,66 @@ describe('WinnerHistory', () => {
         }
     });
 
+    test('recovers legacy non-object winner-history rows instead of hiding them', () => {
+        harness = TestHarness.create();
+        const storage = harness.context.storage as SqliteStorage;
+        const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+        try {
+            // Ensure the table exists before inserting legacy rows directly.
+            expect(listWinnerHistory(storage)).toEqual([]);
+
+            storage.putRecord('players', 2, { name: 'Numeric Hero' });
+            storage.db.prepare(`INSERT INTO ${WINNER_HISTORY_TABLE} (idx, data) VALUES (?, ?)`)
+                .run(1, JSON.stringify('String Hero'));
+            storage.db.prepare(`INSERT INTO ${WINNER_HISTORY_TABLE} (idx, data) VALUES (?, ?)`)
+                .run(2, JSON.stringify([
+                    'ArrayAccount',
+                    'Array Hero',
+                    4,
+                    1_700_000_000,
+                    'dragon',
+                    'exp',
+                    12_345,
+                    10,
+                    5,
+                    5000,
+                    2,
+                    3,
+                    1,
+                    100,
+                    200,
+                    4,
+                    2,
+                    'M',
+                ]));
+            storage.db.prepare(`INSERT INTO ${WINNER_HISTORY_TABLE} (idx, data) VALUES (?, ?)`)
+                .run(3, JSON.stringify(2));
+
+            const history = listWinnerHistory(storage);
+
+            expect(history.map((entry) => entry.name)).toEqual([
+                'Array Hero',
+                'Numeric Hero',
+                'String Hero',
+            ]);
+            expect(history[0]).toMatchObject({
+                account_username: 'ArrayAccount',
+                record: 4,
+                win_type: 'dragon',
+                exp: 5000,
+            });
+            expect(getLastWinner(storage)).toMatchObject({ name: 'Array Hero' });
+            expect(summarizeWinnerAccounts(storage).map((entry) => entry.account_username)).toEqual([
+                'ArrayAccount',
+                'Numeric Hero',
+                'String Hero',
+            ]);
+        } finally {
+            consoleSpy.mockRestore();
+        }
+    });
+
     test('rejects invalid winner snapshots before writing malformed rows', () => {
         harness = TestHarness.create();
 

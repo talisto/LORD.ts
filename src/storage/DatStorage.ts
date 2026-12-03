@@ -180,6 +180,10 @@ export class DatStorage extends BaseStorage {
         return results;
     }
 
+    getAllRecordsRaw(tableName: string): Array<{ idx: number; data: unknown }> {
+        return this.getAllRecords(tableName);
+    }
+
     // ── Game Log ────────────────────────────────────────────────────────
 
     private _logPath(day: string): string {

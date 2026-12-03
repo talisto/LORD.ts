@@ -10,6 +10,8 @@ originally created by Seth Able Robinson.
 ### Fixed
 
 - IGM child processes now load the already-authenticated caller record directly instead of rerunning the interactive login flow, preventing launches from crashing when battle-coordinator dependencies are unavailable
+- Legacy winner-history rows stored as plain names, arrays, or nested JSON are recovered instead of hidden, so older realms keep their hall of fame after upgrading or resetting the game
+- `reset-game` no longer skips backfilling the outgoing winner when that player record is stored at an index above the current player count, and it keeps the won round intact if the history write fails
 
 ## [1.4.6] - 2026-05-23
 

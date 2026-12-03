@@ -55,6 +55,14 @@ export interface IStorage extends IRecordFileFactory {
     nextIndex(tableName: string): number;
     getAllRecords(tableName: string): Array<{ idx: number; data: Record<string, unknown> }>;
 
+    /**
+     * Read all records without discarding legacy rows whose stored value is
+     * valid JSON but not an object (for example a plain winner name string).
+     * Used only by migration and recovery paths. When omitted, callers should
+     * fall back to getAllRecords().
+     */
+    getAllRecordsRaw?(tableName: string): Array<{ idx: number; data: unknown }>;
+
     // ========== GAME LOG ==========
 
     appendLog(day: string, line: string): void;

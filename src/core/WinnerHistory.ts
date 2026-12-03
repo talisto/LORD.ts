@@ -158,7 +158,7 @@ function missingWinnerFields(data: Record<string, unknown>): string[] {
     return WINNER_HISTORY_FIELDS.filter((field) => !(field in data));
 }
 
-function reportMalformedWinnerRow(id: number, reason: string, data: Record<string, unknown>): void {
+function reportMalformedWinnerRow(id: number, reason: string, data: unknown): void {
     const warningKey = id + ':' + reason;
     if (reportedMalformedWinnerRows.has(warningKey)) {
         return;
@@ -279,6 +279,99 @@ function parseWinnerEntry(id: number, data: Record<string, unknown>): WinnerHist
     };
 }
 
+function isPlainWinnerRecord(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function winnerDataFromArray(values: unknown[]): Record<string, unknown> {
+    const data: Record<string, unknown> = {};
+    WINNER_HISTORY_FIELDS.forEach((field, index) => {
+        if (index < values.length) {
+            data[field] = values[index];
+        }
+    });
+    return data;
+}
+
+function legacyWinnerEntry(id: number, name: string, record: number = -1): WinnerHistoryEntry {
+    return {
+        id,
+        account_username: name,
+        name,
+        record,
+        won_at: 0,
+        win_type: 'legacy_backfill',
+        win_stat: '',
+        win_stat_value: 0,
+        round_days: 0,
+        level: 0,
+        exp: 0,
+        drag_kills: 0,
+        pvp_kills: 0,
+        lays: 0,
+        gold: 0,
+        bank: 0,
+        gems: 0,
+        clss: 0,
+        sex: '',
+    };
+}
+
+/**
+ * Older releases could leave valid JSON strings (usually just the winner's
+ * name) or arrays in the winner_history table. Recover those rows instead of
+ * silently dropping them, so upgrading does not erase a realm's hall of fame.
+ */
+function parseStoredWinnerValue(
+    id: number,
+    value: unknown,
+    resolvePlayerName: (record: number) => string | undefined,
+): WinnerHistoryEntry | null {
+    if (isPlainWinnerRecord(value)) {
+        return parseWinnerEntry(id, value);
+    }
+
+    if (typeof value === 'string') {
+        const trimmed = value.trim();
+        if (!trimmed) {
+            reportMalformedWinnerRow(id, 'empty legacy value; row skipped', value);
+            return null;
+        }
+
+        if (trimmed.startsWith('{') || trimmed.startsWith('[') || trimmed.startsWith('"')) {
+            try {
+                const nested = JSON.parse(trimmed) as unknown;
+                if (nested !== value) {
+                    return parseStoredWinnerValue(id, nested, resolvePlayerName);
+                }
+            } catch {
+                // Not nested JSON; treat the string itself as the legacy name.
+            }
+        }
+
+        return legacyWinnerEntry(id, trimmed);
+    }
+
+    if (Array.isArray(value)) {
+        if (value.length === 1 && isPlainWinnerRecord(value[0])) {
+            return parseWinnerEntry(id, value[0]);
+        }
+        return parseWinnerEntry(id, winnerDataFromArray(value));
+    }
+
+    if (typeof value === 'number' && Number.isInteger(value) && value >= 0) {
+        const name = resolvePlayerName(value);
+        if (name) {
+            return legacyWinnerEntry(id, name, value);
+        }
+        reportMalformedWinnerRow(id, 'legacy record number has no matching player; row skipped', value);
+        return null;
+    }
+
+    reportMalformedWinnerRow(id, 'legacy value has no recoverable winner name; row skipped', value);
+    return null;
+}
+
 function legacyLastWinner(storage: IStorage): WinnerHistoryEntry | null {
     const raw = storage.getConfig(LEGACY_LAST_WINNER_CONFIG_KEY) as Record<string, unknown> | null;
     if (!raw) {
@@ -337,8 +430,18 @@ function isSameSnapshot(left: WinnerHistoryEntry, right: WinnerHistoryEntry): bo
 
 export function listWinnerHistory(storage: IStorage, limit: number = 0): WinnerHistoryEntry[] {
     ensureWinnerHistoryTable(storage);
-    const history = storage.getAllRecords(WINNER_HISTORY_TABLE)
-        .map(row => parseWinnerEntry(row.idx, row.data))
+    let playerNames: Map<number, string> | null = null;
+    const resolvePlayerName = (record: number): string | undefined => {
+        if (playerNames === null) {
+            playerNames = storage.getPlayerNames();
+        }
+        return playerNames.get(record);
+    };
+    const rows = storage.getAllRecordsRaw
+        ? storage.getAllRecordsRaw(WINNER_HISTORY_TABLE)
+        : storage.getAllRecords(WINNER_HISTORY_TABLE);
+    const history = rows
+        .map(row => parseStoredWinnerValue(row.idx, row.data, resolvePlayerName))
         .filter((entry): entry is WinnerHistoryEntry => entry !== null)
         .sort((left, right) => {
             if (right.won_at !== left.won_at) {

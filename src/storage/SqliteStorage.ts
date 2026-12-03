@@ -254,6 +254,20 @@ export class SqliteStorage extends BaseStorage {
         return records;
     }
 
+    getAllRecordsRaw(tableName: string): Array<{ idx: number; data: unknown }> {
+        const stmts = this._getStatements(tableName);
+        const rows = stmts.all.all() as RecordRow[];
+        const records: Array<{ idx: number; data: unknown }> = [];
+        for (const row of rows) {
+            try {
+                records.push({ idx: row.idx, data: JSON.parse(row.data) as unknown });
+            } catch {
+                this._warnMalformedRecord(tableName, row.idx, 'invalid JSON');
+            }
+        }
+        return records;
+    }
+
     // ── Game log ────────────────────────────────────────────────────────
 
     appendLog(day: string, line: string): void {

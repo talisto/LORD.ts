@@ -10,6 +10,7 @@ import * as path from 'path';
 import { backfillWinner } from './WinnerHistory';
 import { createStorageOnly } from '@lordts/storage/PersistenceFactory';
 import type { IStorage } from '@lordts/storage/IStorage';
+import type { IRecordData } from '@lordts/storage/IRecordFile';
 import { Player_Def, State_Def } from '@lordts/storage/RecordDefs';
 import { loadSettings } from '@lordts/util/Settings';
 
@@ -48,26 +49,20 @@ export class GameRoundResetService {
 
         try {
             const stateFile = storage.create('state', State_Def);
+            let stateRec: IRecordData | null = null;
             if (stateFile.length > 0) {
-                const stateRec = stateFile.get(0);
+                stateRec = stateFile.get(0);
                 if (stateRec) {
-                    // Clear the winner/day/marriage markers before touching the
-                    // players so a partially reset round cannot linger in state.
                     hadStateRecord = true;
                     previousWinner = stateRec.won_by as number;
                     previousRoundDays = stateRec.days as number;
-                    stateRec.won_by = -1;
-                    stateRec.days = 0;
-                    stateRec.married_to_seth = -1;
-                    stateRec.married_to_violet = -1;
-                    stateRec.put();
                 }
             }
 
             const playerFile = storage.create('players', Player_Def);
-            if (previousWinner !== null && previousWinner >= 0 && previousWinner < playerFile.length) {
+            if (previousWinner !== null && previousWinner >= 0) {
                 const winner = playerFile.get(previousWinner);
-                if (winner && typeof winner.name === 'string' && winner.name !== 'X') {
+                if (winner && typeof winner.name === 'string' && winner.name.trim() !== '' && winner.name !== 'X') {
                     backfillWinner(storage, {
                         Record: previousWinner,
                         real_name: typeof winner.real_name === 'string' ? winner.real_name : '',
@@ -87,6 +82,17 @@ export class GameRoundResetService {
                         roundDays: previousRoundDays,
                     });
                 }
+            }
+
+            // Persist the cleared markers only after the outgoing winner has
+            // been safely appended to winner_history. Clearing state first
+            // would lose the champion if the history write failed.
+            if (stateRec) {
+                stateRec.won_by = -1;
+                stateRec.days = 0;
+                stateRec.married_to_seth = -1;
+                stateRec.married_to_violet = -1;
+                stateRec.put();
             }
 
             for (let i = 0; i < playerFile.length; i++) {

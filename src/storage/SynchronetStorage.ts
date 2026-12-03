@@ -124,6 +124,7 @@ export class SynchronetStorage extends BaseStorage {
     countRecords(t: string): number { return this._local.countRecords(t); }
     nextIndex(t: string): number { return this._local.nextIndex(t); }
     getAllRecords(t: string): Array<{ idx: number; data: PlainRecord }> { return this._local.getAllRecords(t); }
+    getAllRecordsRaw(t: string): Array<{ idx: number; data: unknown }> { return this._local.getAllRecordsRaw(t); }
 
     // ========== GAME LOG ==========
 

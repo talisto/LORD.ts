@@ -2,8 +2,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { GameRoundResetService } from '@lordts/core/GameRoundResetService';
-import { getLastWinner } from '@lordts/core/WinnerHistory';
+import { getLastWinner, listWinnerHistory, WINNER_HISTORY_TABLE } from '@lordts/core/WinnerHistory';
 import { Player_Def, State_Def } from '@lordts/storage/RecordDefs';
+import { SqliteStorage } from '@lordts/storage/SqliteStorage';
 import { TestHarness } from '../harness';
 
 describe('GameRoundResetService', () => {
@@ -88,5 +89,91 @@ describe('GameRoundResetService', () => {
             won_at: expect.any(Number),
         });
         expect(fs.existsSync(flagPath)).toBe(false);
+    });
+
+    test('keeps the won round intact if the winner history write fails', () => {
+        harness = TestHarness.create();
+        tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lord-reset-failure-'));
+        const flagPath = path.join(tempDir, 'gameover_notified');
+        const storage = harness.context.storage as SqliteStorage;
+
+        expect(listWinnerHistory(storage)).toEqual([]);
+
+        const stateFile = storage.create('state', State_Def);
+        const state = stateFile.new();
+        expect(state).not.toBeNull();
+
+        const playerFile = storage.create('players', Player_Def);
+        const activePlayer = playerFile.new();
+        expect(activePlayer).not.toBeNull();
+
+        activePlayer!.name = 'Hero';
+        activePlayer!.put();
+        state!.days = 42;
+        state!.won_by = activePlayer!.Record;
+        state!.put();
+
+        const originalPutRecord = storage.putRecord.bind(storage);
+        const putSpy = jest.spyOn(storage, 'putRecord').mockImplementation((tableName, index, data) => {
+            if (tableName === WINNER_HISTORY_TABLE) {
+                throw new Error('winner history write failed');
+            }
+            originalPutRecord(tableName, index, data);
+        });
+
+        try {
+            expect(() => GameRoundResetService.reset(path.join(__dirname, '../..'), {
+                storage,
+                notificationFlagPath: flagPath,
+            })).toThrow('winner history write failed');
+        } finally {
+            putSpy.mockRestore();
+        }
+
+        const stateAfter = storage.getState();
+        expect(stateAfter.won_by).toBe(activePlayer!.Record);
+        expect(stateAfter.days).toBe(42);
+    });
+
+    test('preserves legacy winner-history rows while backfilling the outgoing winner', () => {
+        harness = TestHarness.create();
+        tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lord-reset-legacy-'));
+        const flagPath = path.join(tempDir, 'gameover_notified');
+        const storage = harness.context.storage as SqliteStorage;
+
+        expect(listWinnerHistory(storage)).toEqual([]);
+        storage.db.prepare(`INSERT INTO ${WINNER_HISTORY_TABLE} (idx, data) VALUES (?, ?)`)
+            .run(100, JSON.stringify('Old Champion'));
+
+        const stateFile = storage.create('state', State_Def);
+        const state = stateFile.new();
+        expect(state).not.toBeNull();
+
+        const playerFile = storage.create('players', Player_Def);
+        const activePlayer = playerFile.new();
+        expect(activePlayer).not.toBeNull();
+
+        activePlayer!.name = 'Hero';
+        activePlayer!.real_name = 'Hero Real';
+        activePlayer!.level = 12;
+        activePlayer!.gold = 5000;
+        activePlayer!.put();
+        state!.days = 42;
+        state!.won_by = activePlayer!.Record;
+        state!.put();
+
+        GameRoundResetService.reset(path.join(__dirname, '../..'), {
+            storage,
+            notificationFlagPath: flagPath,
+        });
+
+        expect(listWinnerHistory(storage).map((entry) => entry.name)).toEqual([
+            'Hero',
+            'Old Champion',
+        ]);
+        expect(getLastWinner(storage)).toMatchObject({
+            name: 'Hero',
+            win_type: 'reset_backfill',
+        });
     });
 });
