@@ -27,6 +27,8 @@ originally created by Seth Able Robinson.
 
 ### Fixed
 
+- Seth's conversation prompt now advertises the actions handled by the game and omits the seduction option in clean mode.
+
 - Negotiated views follow display mode changes and retain unreviewed terminal output. Battle snapshots carry character traits and dragon identity so each client can choose its own art.
 - Module callbacks cannot emit late prompts through their scoped event helpers or send lifecycle messages through the general event emitter.
 - Interactive line and number reads in the Flower Garden, bartender name change, DarkCloak Tavern and Wizard's test now emit prompts before reading input so Web UI clients show a field instead of staying on the previous menu

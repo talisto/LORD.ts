@@ -411,14 +411,13 @@ export class Bard {
             if (!this.modern) await this.io.lw("`0`2Your choice?  (`0? for menu`2) : ", 2);
             this.io.emitPrompt('seth_menu', [
                 { key: 'W', label: 'Wink' },
-                { key: 'A', label: 'Ask Day' },
-                { key: 'S', label: 'Swoon' },
-                { key: 'F', label: 'Flatter' },
-                { key: 'P', label: 'Peck Kiss' },
-                { key: 'K', label: 'Kiss Passionately' },
-                { key: 'D', label: 'Drop Hanky' },
-                { key: 'M', label: 'Marry Me' },
-                { key: 'N', label: 'None' },
+                { key: 'F', label: 'Flutter eyelashes' },
+                { key: 'D', label: 'Drop hanky' },
+                { key: 'A', label: 'Ask for a drink' },
+                { key: 'K', label: 'Kiss Seth' },
+                ...(!this.settings.clean_mode ? [{ key: 'C', label: 'Seduce Seth' }] : []),
+                { key: 'M', label: 'Propose marriage' },
+                { key: 'N', label: 'Never mind' },
             ]);
             ch = (await this.io.getkey()).toUpperCase();
             if (ch === "\r") {

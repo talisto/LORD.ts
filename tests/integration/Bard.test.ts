@@ -202,6 +202,20 @@ describe('Bard', () => {
     });
 
     describe('singleSeth() - direct tests', () => {
+        test.each([false, true])('advertises only handled actions with clean mode %s', async clean => {
+            harness = TestHarness.create({ playerOverrides: { sex: 'F' } });
+            harness.context.settings.clean_mode = clean;
+            const keys: string[] = [];
+            harness.context.events.on(event => {
+                if (event.category === 'prompt' && event.promptId === 'seth_menu') {
+                    keys.push(...event.options.map(option => option.key));
+                }
+            });
+            harness.queueKeys('N');
+            await harness.context.bard.singleSeth();
+            expect(keys.join('')).toBe(clean ? 'WFDAKMN' : 'WFDAKCMN');
+        });
+
         test('R exits singleSeth', async () => {
             expect.assertions(0);
             harness = TestHarness.create({
