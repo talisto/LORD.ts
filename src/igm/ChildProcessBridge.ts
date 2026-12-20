@@ -28,6 +28,8 @@ export interface BridgeOptions {
     timeout?: number;
     /** Parent GameEvents emitter - when provided, IPC game events from the child are re-emitted here. */
     parentEvents?: GameEvents;
+    /** Parent-owned module scope; late events after this scope ends are dropped. */
+    scopeId?: number;
 }
 
 /** Default timeout: 30 minutes. */
@@ -38,12 +40,15 @@ export class ChildProcessBridge {
     private _child: ChildProcess;
     private _timeout: number;
     private _parentEvents: GameEvents | undefined;
+    private _scopeId: number | undefined;
+    private _ended = false;
 
     constructor(session: ISession, child: ChildProcess, options?: BridgeOptions) {
         this._session = session;
         this._child = child;
         this._timeout = options?.timeout ?? DEFAULT_TIMEOUT_MS;
         this._parentEvents = options?.parentEvents;
+        this._scopeId = options?.scopeId;
     }
 
     /**
@@ -91,13 +96,21 @@ export class ChildProcessBridge {
             // ── Forward IPC game events to parent ───────────────────────
             if (this._parentEvents) {
                 const events = this._parentEvents;
+                const scopeId = this._scopeId;
                 child.on('message', (msg: unknown) => {
+                    if (this._ended) return;
+                    if (scopeId !== undefined && typeof events.isModuleScopeActive === 'function'
+                        && !events.isModuleScopeActive(scopeId)) return;
                     if (msg && typeof msg === 'object' && 'type' in msg
                         && (msg as Record<string, unknown>).type === 'game_event'
                         && 'category' in msg && 'event' in msg) {
                         // Strip the 'type' wrapper and re-emit as a GameEvent
                         const { type: _type, ...event } = msg as Record<string, unknown>;
-                        events.emit(event as unknown as GameEvent);
+                        if (scopeId !== undefined && typeof events.emitFromModule === 'function') {
+                            events.emitFromModule(scopeId, event as unknown as GameEvent);
+                        } else {
+                            events.emit(event as unknown as GameEvent);
+                        }
                     }
                 });
             }
@@ -119,6 +132,7 @@ export class ChildProcessBridge {
 
             // ── Handle child exit ───────────────────────────────────────
             child.on('exit', (code: number | null, signal: string | null) => {
+                this._ended = true;
                 if (timer) clearTimeout(timer);
                 // Restore input first so callers can immediately continue using
                 // the session even if they inspect the exit result right away.
@@ -134,6 +148,7 @@ export class ChildProcessBridge {
             });
 
             child.on('error', (err: Error) => {
+                this._ended = true;
                 if (timer) clearTimeout(timer);
                 // Error paths use the same cleanup order as normal exit.
                 this._restore();

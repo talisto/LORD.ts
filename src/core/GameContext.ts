@@ -230,6 +230,7 @@ export class GameContext implements IGameContext {
         storage?: IStorage,
         uiEnabled: boolean = false,
         godModeEnabled: boolean = false,
+        viewsEnabled: boolean = false,
     ) {
         // Bootstrap order matters here: resolve paths/settings first, create
         // shared persistence next, then instantiate gameplay classes in
@@ -267,7 +268,11 @@ export class GameContext implements IGameContext {
         this.whitelist = [];
 
         // Display mode
-        this.uiMode               = { mode: ripEnabled ? 'rip' : (uiEnabled ? 'modern' : 'ansi'), lastScreen: '' };
+        this.uiMode               = {
+            mode: ripEnabled ? 'rip' : (uiEnabled ? 'modern' : 'ansi'),
+            lastScreen: '',
+            viewsEnabled,
+        };
         this.synctermCache         = false;
         this.synctermCacheFiles   = {};
 
@@ -349,7 +354,11 @@ export class GameContext implements IGameContext {
         const lazy = <T>(f: () => T) => new Lazy(f);
 
         // Event system - shared by all classes, subscribed to by transports.
-        this.events = new GameEvents();
+        this.events = new GameEvents(this.uiMode);
+        if (viewsEnabled && typeof this.session.setOutputObserver === 'function') {
+            this.session.setOutputObserver((data, fieldEcho) => this.events.observeOutput(data, fieldEcho));
+            this.events.enableCoverage();
+        }
 
         // Tier 0: No dependencies on other src
         this.fileUtils   = new FileUtils(this.settings, this.baseDir, this.cleanupFiles, this._sharedFileState, lazy(() => this.io));

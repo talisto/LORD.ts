@@ -13,6 +13,7 @@ import type Equipment from '../Equipment';
 import type IO from '../io/IO';
 import type Player from '../Player';
 import type { Settings } from '../types';
+import type { PromptViewInput, ShopItemView, ShopViewPhase } from '../GameEvents';
 
 interface PendingWeaponSale {
     weaponNum: number;
@@ -43,6 +44,20 @@ export class KingArthurs {
     get modern(): boolean { return this._uiMode.mode === 'modern'; }
 
     get player(): Player { return this._player.value; }
+
+    private shopView(phase: ShopViewPhase, items?: ShopItemView[]): PromptViewInput {
+        return {
+            kind: 'shop',
+            complete: true,
+            data: {
+                phase,
+                kind: 'weapon',
+                gold: this.player.gold,
+                equipped: this.player.weapon,
+                ...(items ? { items } : {}),
+            },
+        };
+    }
 
     // ── Shop operations ────────────────────────────────────────────────
 
@@ -272,24 +287,30 @@ export class KingArthurs {
     }
 
     private async buyWeapon(): Promise<void> {
-        this.io.sclrscr();
-        if (!this.player.expert) {
+        const writeCatalogue = async (): Promise<void> => {
             this.io.sclrscr();
-            if (!this.rip) await this.io.showTxt("BUYWEP");
-            await this.displayWeapons();
-        }
-        await this.io.sln();
-        await this.io.sln();
-        await this.io.lln("`2(`0Gold: `%" + prettyInt(this.player.gold) + "`2)  (`00 to exit`2)");
-        await this.io.lw("`0Number Of Weapon `2: `%", 2);
+            if (!this.player.expert) {
+                this.io.sclrscr();
+                if (!this.rip) await this.io.showTxt("BUYWEP");
+                await this.displayWeapons();
+            }
+            await this.io.sln();
+            await this.io.sln();
+            await this.io.lln("`2(`0Gold: `%" + prettyInt(this.player.gold) + "`2)  (`00 to exit`2)");
+            await this.io.lw("`0Number Of Weapon `2: `%", 2);
+        };
+        if (this.io.rows >= 19) await this.io.withViewOutput(writeCatalogue);
+        else await writeCatalogue();
         // Emit item prompt for UI mode
         const weaponOpts = [];
+        const shopItems: ShopItemView[] = [];
         for (let wi = 1; wi < 16; wi++) {
             const w = this.equipment.getWeapon(wi);
             weaponOpts.push({ key: String(wi), label: `${w.name} (${prettyInt(w.price)} gold)` });
+            shopItems.push({ key: String(wi), name: w.name, price: w.price });
         }
         weaponOpts.push({ key: '0', label: 'Exit' });
-        this.io.emitPrompt('buy_weapon', weaponOpts, 'string');
+        this.io.emitPrompt('buy_weapon', weaponOpts, 'string', undefined, this.shopView('buy_weapon', shopItems));
         const n = parseInt(await this.io.getstr({ len: 2, integer: true }), 10);
         if (!isNaN(n) && n > 0 && n < 16) {
             await this._processWeaponPurchase(n);
@@ -314,7 +335,7 @@ export class KingArthurs {
             { key: 'S', label: 'Sell Weapon' },
             { key: 'Y', label: 'Your Stats' },
             { key: 'R', label: 'Return' },
-        ]);
+        ], undefined, undefined, this.shopView('king_arthurs_menu'));
     }
 
     async run(): Promise<void> {

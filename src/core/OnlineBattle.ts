@@ -15,6 +15,7 @@ import type IO from './io/IO';
 import type Log from './Log';
 import type Mail from './Mail';
 import type Player from './Player';
+import type { DuelFighterView, DuelViewPhase, PromptViewInput } from './GameEvents';
 import { GameExitError } from './GameExitError';
 import { PvpLootPolicy } from './PvpLootPolicy';
 
@@ -102,6 +103,46 @@ class OnlineBattle {
         this.battleCoordinator.sendBattleResponse(op.Record, str);
     }
 
+    private fighterView(record: Player | LoadedPlayerRecord): DuelFighterView {
+        return {
+            name: record.name,
+            hp: Math.max(0, record.hp),
+            hpMax: Math.max(0, record.hp_max),
+            str: record.str,
+            weapon: record.weapon,
+            classId: record.clss,
+            sex: record.sex,
+        };
+    }
+
+    private duelView(
+        phase: DuelViewPhase,
+        opponent: LoadedPlayerRecord,
+        extra: { waiting?: boolean; canYell?: boolean } = {},
+    ): PromptViewInput {
+        return {
+            kind: 'duel',
+            complete: false,
+            data: {
+                phase,
+                you: this.fighterView(this.player),
+                opponent: this.fighterView(opponent),
+                ...extra,
+            },
+        };
+    }
+
+    private emitWaiting(opponent: LoadedPlayerRecord, canFlee: boolean): void {
+        if (!this.io.events?.viewsActive) return;
+        this.io.emitPrompt(
+            'online_battle_wait',
+            canFlee ? [{ key: 'R', label: 'Run Away' }] : [],
+            undefined,
+            undefined,
+            this.duelView('online_battle_wait', opponent, { waiting: true }),
+        );
+    }
+
     // ── Combat round ───────────────────────────────────────────────────
 
     async obGetMessage(op: LoadedPlayerRecord): Promise<boolean> {
@@ -129,6 +170,7 @@ class OnlineBattle {
 
         await this.io.sln();
         await this.io.lw("`2Waiting`0.", 2);
+        this.emitWaiting(op, false);
         do {
             op.reLoad();
             if (!op.on_now) {
@@ -153,10 +195,12 @@ class OnlineBattle {
                 await this.io.lln("`2(`0R`2)un Away");
                 await this.io.sln();
                 await this.io.lw("`2Continuing wait`0.", 2);
+                this.emitWaiting(op, true);
             }
             if (await this.obGetMessage(op)) {
                 await this.io.sln();
                 await this.io.lw("`2Continuing wait`0.", 2);
+                this.emitWaiting(op, loops >= 70);
             }
             loops += 1;
             await this.io.mswait(600);
@@ -259,9 +303,10 @@ class OnlineBattle {
             if (this.player.gold > 2000000000) {
                 this.player.gold = 2000000000;
             }
+            const goldGained = this.player.gold - prevGold;
             await this.io.lw(
                 "  `2You receive `%" +
-                    prettyInt(this.player.gold - prevGold) +
+                    prettyInt(goldGained) +
                     "`2 gold, and " +
                     prettyInt(op.exp / 2) +
                     " experience!",
@@ -278,7 +323,9 @@ class OnlineBattle {
                 await this.io.lw("You also find " + prettyInt(gemsFound) + ' ' + (gemsFound === 1 ? 'Gem' : 'Gems') + '!', 2);
             }
             await this.io.sln();
+            const prevExp = this.player.exp;
             this.player.exp += parseInt(String(op.exp / 2), 10);
+            this.io.events?.emitCombatEnd('victory', op.name, goldGained, this.player.exp - prevExp);
             this.battleCoordinator.doneOnlineBattle();
             this.player.put();
             await this.io.moreNoMail();
@@ -295,7 +342,7 @@ class OnlineBattle {
             await this.io.sln("Yell what?");
             await this.io.sln();
             await this.io.lw(" `0>`2");
-            this.io.emitPrompt('battle_yell', [], 'line');
+            this.io.emitPrompt('battle_yell', [], 'line', undefined, this.duelView('battle_yell', op));
             const msg = "  " + await this.io.getstr();
             this.battleCoordinator.setBattleMessage(op.Record, msg + "\n");
             await this.io.sln();
@@ -348,7 +395,7 @@ class OnlineBattle {
                 { key: 'A', label: 'Attack Your Enemy' },
                 { key: 'Y', label: 'Yell Something' },
                 { key: 'R', label: 'Run For Your Life' },
-            ]);
+            ], undefined, undefined, this.duelView('online_battle_menu', op, { canYell: this.cantaunt }));
             ch = (await this.io.getkey()).toUpperCase();
             if (!this.rip) await this.io.sln(ch, 0);
             if (!await this.obGetMessage(op)) {
@@ -450,7 +497,7 @@ class OnlineBattle {
         this.io.emitPrompt('duel_accept', [
             { key: 'Y', label: 'Yes' },
             { key: 'N', label: 'No' },
-        ]);
+        ], undefined, undefined, this.duelView('duel_accept', oop));
         lwch = (await this.io.getkey()).toUpperCase();
         if (lwch !== "Y") {
             lwch = "N";

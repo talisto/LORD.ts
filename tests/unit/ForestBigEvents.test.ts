@@ -211,6 +211,7 @@ describe('Large forest event classes', () => {
         await tavern.run();
 
         expect(player.gold).toBe(150);
+        expect(io.emitPrompt).toHaveBeenCalledWith('tavern_wager', [], 'number');
     });
 
     test('DarkhorseTavern chance practice line path works', async () => {
@@ -242,6 +243,7 @@ describe('Large forest event classes', () => {
 
         expect(io.showTxt).toHaveBeenCalledWith('CHANCE');
         expect(io.getstr).toHaveBeenCalled();
+        expect(io.emitPrompt).toHaveBeenCalledWith('chance_practice', [], 'line');
     });
 
     test('FlowerGarden local conversation path appends message', async () => {
@@ -273,6 +275,7 @@ describe('Large forest event classes', () => {
         expect(player.forest_fights).toBe(5);
         expect(player.hp).toBe(12);
         expect(storage.appendConversation).toHaveBeenCalled();
+        expect(io.emitPrompt).toHaveBeenCalledWith('arrange_flowers_text', [], 'line');
     });
 
     test('FlowerGarden strips background codes while preserving foreground colors when configured', async () => {

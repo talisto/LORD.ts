@@ -18,6 +18,8 @@ describe('Bank', () => {
                 getkey: jest.fn(),
                 getstr: jest.fn(),
                 emitPrompt: jest.fn(),
+                divider: jest.fn(() => '-------------------------------------'),
+                withViewOutput: jest.fn(async (fn: () => unknown) => await fn()),
             },
             settings: {},
             uiMode: { mode: 'ansi', lastScreen: '' },
@@ -69,6 +71,42 @@ describe('Bank', () => {
             expect(mockContext.io.lw).toHaveBeenCalledWith('`2Gold In Hand: `01,000', 2);
             expect(mockContext.io.lln).toHaveBeenCalledWith('`2Gold In Bank: `05,000');
             expect(mockContext.io.lln).toHaveBeenCalledWith('`5The Bank `8(W,D,R,T,Q)  (? for menu)');
+            const view = mockContext.io.emitPrompt.mock.calls.at(-1)?.[4];
+            expect(view).toMatchObject({
+                kind: 'bank', complete: true,
+                data: { phase: 'bank_menu', hand: 1000, bank: 5000 },
+            });
+        });
+
+        test('deposit emits a receipt with exact balances and the result line', async () => {
+            mockContext.uiMode.mode = 'modern';
+            mockContext.io.getstr.mockResolvedValue('250');
+            await bank._deposit();
+            const view = mockContext.io.emitPrompt.mock.calls.at(-1)?.[4];
+            expect(view).toMatchObject({
+                kind: 'bank', complete: true,
+                lines: [{ role: 'result', text: 'Done! 250 deposited.' }],
+                data: {
+                    phase: 'bank_menu', hand: 750, bank: 5250,
+                    receipt: { operation: 'deposit', applied: 250 },
+                },
+            });
+            expect(mockContext.io.emitPrompt.mock.calls.at(-1)?.[0]).toBe('bank_menu');
+        });
+
+        test('a refused withdrawal exposes no applied amount', async () => {
+            mockContext.uiMode.mode = 'modern';
+            mockContext.io.getstr.mockResolvedValue('9999');
+            await bank._withdraw();
+            const view = mockContext.io.emitPrompt.mock.calls.at(-1)?.[4];
+            expect(view).toMatchObject({
+                kind: 'bank', complete: true,
+                data: {
+                    phase: 'bank_menu', hand: 1000, bank: 5000,
+                    receipt: { operation: 'withdraw', refused: true },
+                },
+            });
+            expect(view.data.receipt.applied).toBeUndefined();
         });
     });
 });

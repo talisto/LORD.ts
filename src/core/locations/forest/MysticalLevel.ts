@@ -89,6 +89,7 @@ class MysticalLevel {
         while (guesses < 6) {
             guesses += 1;
             await this.io.lw("`2Guess `0" + guesses + " `2: `%", 2);
+            this.io.emitPrompt('mystical_guess', [], 'number');
             guess = parseInt(await this.io.getstr({ len: 3, integer: true }), 10);
             if (isNaN(guess)) {
                 guess = 0;

@@ -152,6 +152,40 @@ const choice = await io.prompt(null, [
 await io.more();
 ```
 
+## Optional Web UI hints (`hints.json`)
+
+Authors who want a richer Web UI experience can add an optional `hints.json` file beside the IGM entry point. The file is pure declarative metadata: no scripts, HTML, callbacks or arbitrary asset URLs. LORD-TS validates it in the parent and sends it only to Web UI sessions that negotiated prompt views. Game text stays visible in the live terminal for the whole visit, including unmodified modules and modules using a prompt ID such as `battle` or `main_menu`. Unknown versions or invalid values are ignored and fall back to the plain terminal.
+
+```json
+{
+  "version": 1,
+  "title": "The Crystal Caverns",
+  "portrait": "img/portraits/dragon.png",
+  "paragraph": "A voice echoes from the dark.",
+  "prompts": {
+    "myigm_confirm": {
+      "paragraph": "The guardian wakes.",
+      "choices": [
+        { "key": "Y", "label": "Strike the crystal guardian" },
+        { "key": "N", "label": "Sprint for the entrance" }
+      ]
+    },
+    "myigm_offer": {
+      "amount": {
+        "label": "Offer gold",
+        "placeholder": "How much?",
+        "help": "Enter a number."
+      }
+    }
+  }
+}
+```
+
+- `portrait` must be a local `img/...` PNG, JPEG or WebP path; URLs and `..` paths are rejected.
+- `choices` only relabel option keys the module already emitted in its prompt. Hints never create a button for a key the module did not offer.
+- `amount` adds a label, placeholder and help line to a prompt that already uses `inputMode: "number"`; the submitted wire value is unchanged.
+- Limits: 64 KiB file, 80-character title, 480-character paragraphs, 32 prompt entries, 16 choices per prompt and 80-character labels. Unknown fields are ignored. Invalid known fields reject the whole manifest.
+
 ## Color Codes
 
 LORD uses backtick color codes:

@@ -214,6 +214,10 @@ describe('Town Menu (Game.town)', () => {
     test('player at inn starts at Red Dragon Inn', async () => {
         harness = TestHarness.create();
         harness.player!.inn = true;
+        const locations: string[] = [];
+        harness.context.events.on(event => {
+            if (event.category === 'navigation' && event.event === 'enter') locations.push(event.location);
+        });
         // RedDragonInn.run sets inn to false so main loop continues
         harness.context.redDragonInn.run = jest.fn().mockImplementation(() => {
             harness.player!.inn = false;
@@ -222,5 +226,6 @@ describe('Town Menu (Game.town)', () => {
         await harness.runUntilExit(() => harness.context.game.town.run());
 
         expect(harness.context.redDragonInn.run).toHaveBeenCalled();
+        expect(locations).toEqual(['red_dragon_inn', 'town']);
     });
 });

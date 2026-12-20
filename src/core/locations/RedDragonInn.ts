@@ -636,6 +636,7 @@ export class RedDragonInn {
             await this.io.sln('"What would you like as an alias?" ');
             this.io.foreground(2);
             this.io.sw("NAME: ", 2);
+            this.io.emitPrompt('new_name_entry', [], 'line');
             nname = await this.io.getstr({ len: 50 });
             await this.io.sln();
             nname = nname.trim();

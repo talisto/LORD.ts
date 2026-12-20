@@ -20,6 +20,30 @@ import { PlayerIpHistoryPolicy } from './PlayerIpHistoryPolicy';
 import { PlayerRelationPolicy } from './PlayerRelationPolicy';
 import type { IStorage } from '@lordts/storage/IStorage';
 
+/*
+ * Mail lines are displayed through Output.lw with extension processing. Lines
+ * whose first code is an extension command are invisible instructions, while
+ * interactive extension codes run their own prompts. Only include visible
+ * lines in the message preview sent to event subscribers.
+ */
+const MAIL_HIDDEN_CODES = new Set([
+    '-', 'b', 'E', '{', 'G', ',', ':', ';', '+', '}', 'K', 'k', 'V', 'M', 'D',
+    'T', 'Y', 'U', 'I', 'o', 'P', 'S', '?', '|', '`',
+]);
+const MAIL_INTERACTIVE_CODES = new Set(['-', 'T', 'Y', 'U', 'I', 'o', 'P', '?', '`', '|']);
+
+function isMailCodeLine(line: string): boolean {
+    return line.length >= 2 && line[0] === '`' && MAIL_HIDDEN_CODES.has(line[1]);
+}
+
+function isInteractiveMail(lines: string[]): boolean {
+    return lines.some(line => line.length >= 2 && line[0] === '`' && MAIL_INTERACTIVE_CODES.has(line[1]));
+}
+
+function mailDisplayLines(lines: string[]): string[] {
+    return lines.filter(line => !isMailCodeLine(line));
+}
+
 class Mail {
     constructor(
         public io: IO,
@@ -382,6 +406,7 @@ class Mail {
 
         if (this.storage.hasMail(this.player.Record)) {
             const lines = this.storage.getMail(this.player.Record);
+            const paged = lines.length >= this.io.rows - 1;
             this.storage.deleteMail(this.player.Record);
             if (this.rip) {
                 if (lr != "W1" && lr != "W5" && lr != "W3" && lr != "W4") await this.io.showRip("W4");
@@ -395,6 +420,12 @@ class Mail {
             }
             await this.io.showBuffer(lines.join('\n'), true, true);
             await this.io.sln();
+            if (this.modern && !paged && !isInteractiveMail(lines)) {
+                this.io.events?.emitSocial('mail_received', {
+                    lines: lines.length,
+                    text: mailDisplayLines(lines),
+                });
+            }
             if (this.rip) {
                 if (lr != "W1" && lr != "W5" && lr != "W3" && lr != "W4") await this.io.showRip(lr);
             }

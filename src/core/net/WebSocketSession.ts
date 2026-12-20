@@ -50,6 +50,12 @@ export class WebSocketSession implements ISession {
     /** Callback to send output data to the client. */
     private _sendOutput: ((data: string) => void) | null = null;
 
+    /** Optional synchronous observer called with every raw output write. */
+    private _outputObserver: ((data: string, fieldEcho?: boolean) => void) | null = null;
+
+    /** True only while getstr echoes recognised character input. */
+    private _fieldEcho = false;
+
     /** Callback to send RIP messages to the client. */
     private _sendRipMessage: ((msg: RipMessage) => void) | null = null;
 
@@ -96,6 +102,11 @@ export class WebSocketSession implements ISession {
      */
     setOutputHandler(handler: (data: string) => void): void {
         this._sendOutput = handler;
+    }
+
+    /** Observe raw writes before they are buffered for delivery. */
+    setOutputObserver(observer?: (data: string, fieldEcho?: boolean) => void): void {
+        this._outputObserver = observer ?? null;
     }
 
     /**
@@ -213,9 +224,20 @@ export class WebSocketSession implements ISession {
     }
 
     private _bufferOutput(str: string): void {
+        this._outputObserver?.(str, this._fieldEcho);
         this._outputBuffer += str;
         if (this._outputBuffer.length >= 4096) {
             this.flush();
+        }
+    }
+
+    /** Echo one recognised input-field character or editing marker. */
+    private _printFieldEcho(str: string): void {
+        this._fieldEcho = true;
+        try {
+            this.print(str);
+        } finally {
+            this._fieldEcho = false;
         }
     }
 
@@ -350,7 +372,7 @@ export class WebSocketSession implements ISession {
         // This is intentionally simple terminal-style line editing. The web UI
         // can present richer controls, but the session still behaves like LORD.
         // Show existing text
-        if (str.length > 0) this.print(str);
+        if (str.length > 0) this._printFieldEcho(str);
 
         while (true) {
             this.flush();
@@ -359,14 +381,14 @@ export class WebSocketSession implements ISession {
             if (ch === 'CONNECTION_CLOSED') break;
 
             if (ch === '\r' || ch === '\n') {
-                if (mode.crlf !== false) this.print('\r\n');
+                if (mode.crlf !== false) this._printFieldEcho('\r\n');
                 break;
             }
             if (ch === '\x1b') break;                     // Escape - cancel
             if (ch === '\x08' || ch === '\x7f') {         // Backspace
                 if (str.length > 0) {
                     str = str.slice(0, -1);
-                    this.print('\x08 \x08');
+                    this._printFieldEcho('\x08 \x08');
                 }
                 continue;
             }
@@ -374,7 +396,7 @@ export class WebSocketSession implements ISession {
 
             if (str.length < maxLen) {
                 str += ch[0];
-                this.print(ch[0]);
+                this._printFieldEcho(ch[0]);
             }
         }
 

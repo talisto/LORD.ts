@@ -12,6 +12,7 @@ import type Equipment from '../Equipment';
 import type IO from '../io/IO';
 import type Player from '../Player';
 import type { Settings, ArmourStats, UiMode } from '../types';
+import type { PromptViewInput, ShopItemView, ShopViewPhase } from '../GameEvents';
 
 interface PendingArmourSale {
     armourNum: number;
@@ -42,6 +43,20 @@ export class AbdulsArmour {
     get modern(): boolean { return this._uiMode.mode === 'modern'; }
 
     get player(): Player { return this._player.value; }
+
+    private shopView(phase: ShopViewPhase, items?: ShopItemView[]): PromptViewInput {
+        return {
+            kind: 'shop',
+            complete: true,
+            data: {
+                phase,
+                kind: 'armour',
+                gold: this.player.gold,
+                equipped: this.player.arm,
+                ...(items ? { items } : {}),
+            },
+        };
+    }
 
     // ── Shop operations ────────────────────────────────────────────────
 
@@ -127,24 +142,30 @@ export class AbdulsArmour {
         let price: number;
         let isBuyback: boolean;
 
-        if (!this.player.expert) {
-            this.io.sclrscr();
-            if (!this.rip) await this.io.showTxt("BUYARM");
-            this.io.background(0);
-            await this.displayArmour();
-        }
-        await this.io.sln();
-        await this.io.sln();
-        await this.io.lln("`2(`0Gold: `%" + prettyInt(this.player.gold) + "`2)  (`00 to Exit`2) ");
-        await this.io.lw("`0Number Of Armour `2: `%", 2);
+        const writeCatalogue = async (): Promise<void> => {
+            if (!this.player.expert) {
+                this.io.sclrscr();
+                if (!this.rip) await this.io.showTxt("BUYARM");
+                this.io.background(0);
+                await this.displayArmour();
+            }
+            await this.io.sln();
+            await this.io.sln();
+            await this.io.lln("`2(`0Gold: `%" + prettyInt(this.player.gold) + "`2)  (`00 to Exit`2) ");
+            await this.io.lw("`0Number Of Armour `2: `%", 2);
+        };
+        if (this.io.rows >= 19) await this.io.withViewOutput(writeCatalogue);
+        else await writeCatalogue();
         // Emit item prompt for UI mode
         const armourOpts = [];
+        const shopItems: ShopItemView[] = [];
         for (let ai = 1; ai < 16; ai++) {
             const a = this.equipment.getArmour(ai);
             armourOpts.push({ key: String(ai), label: `${a.name} (${prettyInt(a.price)} gold)` });
+            shopItems.push({ key: String(ai), name: a.name, price: a.price });
         }
         armourOpts.push({ key: '0', label: 'Exit' });
-        this.io.emitPrompt('buy_armour', armourOpts, 'string');
+        this.io.emitPrompt('buy_armour', armourOpts, 'string', undefined, this.shopView('buy_armour', shopItems));
         n = parseInt(await this.io.getstr({ len: 2, integer: true }), 10);
         if (isNaN(n)) {
             n = 0;
@@ -319,7 +340,7 @@ export class AbdulsArmour {
                 { key: 'S', label: 'Sell Armour' },
                 { key: 'Y', label: 'Your Stats' },
                 { key: 'R', label: 'Return' },
-            ]);
+            ], undefined, this.shopView('abduls_armour_menu'));
             switch (ch) {
                 case "L":
                     this.io.sclrscr();

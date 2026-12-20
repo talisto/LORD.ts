@@ -16,7 +16,7 @@ import { GameExitError } from '../GameExitError';
 import type { Settings, UiMode } from '../types';
 import type { User } from '../types';
 import type Player from '../Player';
-import type { PromptOption } from '../GameEvents';
+import type { PromptOption, PromptViewInput } from '../GameEvents';
 import type GodMode from '../GodMode';
 import { detectRipSupport, readApcMessage, readSessionString } from './RipSupport';
 
@@ -178,13 +178,18 @@ export class Input {
             mode.select = true;
         }
         this.curlinenum = 1;
-        if (x !== 0 && y !== 0) {
-            this.session.gotoxy(x - 1, y - 1);
-        }
-        // Only apply colors if explicitly set in options; defaulting to 0 would render
-        // typed text as black-on-black (invisible) when no color was intended.
-        if (mode.c !== undefined) this.requireIo.background(c);
-        if (mode.c1 !== undefined) this.requireIo.foreground(c1);
+        const events = this.requireIo.events;
+        const writeFieldSetup = (): void => {
+            if (x !== 0 && y !== 0) {
+                this.session.gotoxy(x - 1, y - 1);
+            }
+            // Only apply colors if explicitly set in options; defaulting to 0 would render
+            // typed text as black-on-black (invisible) when no color was intended.
+            if (mode.c !== undefined) this.requireIo.background(c);
+            if (mode.c1 !== undefined) this.requireIo.foreground(c1);
+        };
+        if (events) events.withFieldEchoSync(writeFieldSetup);
+        else writeFieldSetup();
         const ret = await this.session.getstr(mode);
         this.session.attr.value = oa;
         return ret;
@@ -203,7 +208,7 @@ export class Input {
      *                  to `true` in non-RIP mode and `false` in RIP mode.
      * @returns         The uppercased key the player pressed.
      */
-    async commandPrompt(promptId?: string, options?: PromptOption[], echo?: boolean): Promise<string> {
+    async commandPrompt(promptId?: string, options?: PromptOption[], echo?: boolean, view?: PromptViewInput): Promise<string> {
         const tl = this.user.secondsRemaining + this.user.secondsRemainingFrom - this.timeout - time();
         const remain = parseInt(String(tl / 60), 10) + ":" + (tl % 60);
         if (!(this.rip || this.modern)) {
@@ -211,7 +216,8 @@ export class Input {
             await this.requireIo.lw("`2  Your command,`0 " + (this.player ? this.player.name : "warrior") + "`2? `2[`%" + remain + "`2] : `%");
         }
         if (promptId !== undefined && options !== undefined) {
-            this.requireIo.emitPrompt(promptId, options);
+            if (view) this.requireIo.emitPrompt(promptId, options, undefined, undefined, view);
+            else this.requireIo.emitPrompt(promptId, options);
         } else {
             this.requireIo.flush();
         }

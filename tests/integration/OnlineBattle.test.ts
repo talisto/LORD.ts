@@ -79,8 +79,150 @@ describe('OnlineBattle', () => {
         });
     });
 
+    describe('challenge and timeout flows', () => {
+        test('challenger abort and refusal clean up without spending a fight', async () => {
+            harness = TestHarness.create({
+                playerOverrides: { Record: 10, pvp_fights: 3 },
+            });
+            const opponent = makeDefaultPlayerRecord({
+                name: 'Rival', Record: 1, on_now: true, weapon: 'Sword',
+            });
+            const ob = harness.context.onlineBattle as unknown as {
+                onlineBattle(op: typeof opponent): Promise<void>;
+                obGetResponse(op: typeof opponent): Promise<string>;
+            };
+            jest.spyOn(harness.context.mail, 'mailTo').mockResolvedValue(undefined as never);
+            ob.obGetResponse = jest.fn().mockResolvedValueOnce('ABORT').mockResolvedValueOnce('R');
+
+            harness.queueKeys('\r', '\r');
+            await ob.onlineBattle(opponent);
+            expect(harness.outputContains('not ready for battle')).toBe(true);
+            await ob.onlineBattle(opponent);
+            expect(harness.outputContains('hides from you')).toBe(true);
+            expect(harness.player!.pvp_fights).toBe(3);
+            expect(harness.context.battleCoordinator.hasFightLock(10)).toBe(false);
+        });
+
+        test('defender can decline, accept and fall in an online duel', async () => {
+            harness = TestHarness.create({
+                playerOverrides: { Record: 10, hp: 20, hp_max: 20 },
+            });
+            const opponent = makeDefaultPlayerRecord({
+                name: 'Rival', Record: 1, on_now: true, weapon: 'Sword',
+            });
+            const ob = harness.context.onlineBattle as unknown as {
+                handleOnlineChallenge(op: typeof opponent): Promise<void>;
+                onBattle(op: typeof opponent, first: boolean, action?: string): Promise<void>;
+            };
+            const send = jest.spyOn(harness.context.battleCoordinator, 'sendBattleResponse')
+                .mockImplementation(() => {});
+
+            harness.queueKeys('N');
+            await ob.handleOnlineChallenge(opponent);
+            expect(send).toHaveBeenCalledWith(1, 'R');
+            expect(harness.context.battleCoordinator.hasFightLock(10)).toBe(false);
+
+            ob.onBattle = jest.fn().mockImplementation(async () => {
+                harness.player!.hp = 0;
+            });
+            harness.queueKeys('Y');
+            await expect(ob.handleOnlineChallenge(opponent)).rejects.toThrow('Game session ended');
+            expect(harness.player!.hp).toBe(0);
+            expect(harness.player!.dead).toBe(true);
+            expect(harness.context.battleCoordinator.hasFightLock(10)).toBe(false);
+        });
+
+        test('disconnected opponents answer immediately and a waiting defender can flee after timeout', async () => {
+            harness = TestHarness.create({
+                playerOverrides: { Record: 10, hp: 20, hp_max: 20 },
+            });
+            const offline = makeDefaultPlayerRecord({
+                name: 'Rival', Record: 1, on_now: false, weapon: 'Sword',
+            });
+            const online = makeDefaultPlayerRecord({
+                name: 'Rival', Record: 1, on_now: true, weapon: 'Sword',
+            });
+            const ob = harness.context.onlineBattle as unknown as {
+                obGetResponse(op: typeof online): Promise<string>;
+                obGetMessage(op: typeof online): Promise<boolean>;
+            };
+
+            expect(await ob.obGetResponse(offline)).toBe('R');
+
+            jest.spyOn(harness.context.io, 'mswait').mockResolvedValue(undefined);
+            let waits = 0;
+            jest.spyOn(harness.context.io, 'waitkey').mockImplementation(async () => ++waits > 71);
+            jest.spyOn(harness.context.io, 'getkey').mockResolvedValue('R');
+            const send = jest.spyOn(harness.context.battleCoordinator, 'sendBattleResponse')
+                .mockImplementation(() => {});
+
+            expect(await ob.obGetResponse(online)).toBe('ABORT');
+            expect(send).toHaveBeenCalledWith(1, 'R');
+        });
+
+        test('a battle message at the timeout keeps the Run Away option', async () => {
+            harness = TestHarness.create({
+                playerOverrides: { Record: 10, hp: 20, hp_max: 20 },
+            });
+            harness.context.uiMode.mode = 'modern';
+            harness.context.uiMode.viewsEnabled = true;
+            const online = makeDefaultPlayerRecord({
+                name: 'Rival', Record: 1, on_now: true, weapon: 'Sword',
+            });
+            const ob = harness.context.onlineBattle as unknown as {
+                obGetResponse(op: typeof online): Promise<string>;
+                obGetMessage(op: typeof online): Promise<boolean>;
+            };
+            const waiting: Array<{ options?: Array<{ key: string }> }> = [];
+            harness.context.events.on(event => {
+                if (event.category === 'prompt' && event.promptId === 'online_battle_wait') waiting.push(event);
+            });
+            jest.spyOn(harness.context.io, 'mswait').mockResolvedValue(undefined);
+            let waits = 0;
+            jest.spyOn(harness.context.io, 'waitkey').mockImplementation(async () => ++waits > 71);
+            jest.spyOn(harness.context.io, 'getkey').mockResolvedValue('R');
+            let messageCalls = 0;
+            jest.spyOn(ob, 'obGetMessage').mockImplementation(async () => (++messageCalls === 71));
+            const send = jest.spyOn(harness.context.battleCoordinator, 'sendBattleResponse')
+                .mockImplementation(() => {});
+
+            expect(await ob.obGetResponse(online)).toBe('ABORT');
+            expect(send).toHaveBeenCalledWith(1, 'R');
+            const lastWaiting = waiting.at(-1) as { options?: Array<{ key: string }> } | undefined;
+            expect(lastWaiting?.options?.map(option => option.key)).toContain('R');
+        });
+
+        test('a yell that arrives before an attack is shown instead of the attack', async () => {
+            harness = TestHarness.create({
+                playerOverrides: { Record: 10, hp: 40, hp_max: 40, weapon: 'Sword' },
+            });
+            const opponent = makeDefaultPlayerRecord({
+                name: 'Rival', Record: 1, on_now: true, hp: 30, hp_max: 30, str: 5, def: 0, weapon: 'Axe',
+            });
+            const ob = harness.context.onlineBattle as unknown as {
+                onBattle(op: typeof opponent, first: boolean, action?: string): Promise<void>;
+                obReadMsg(record: number, type: 'war' | 'battle'): Promise<string | undefined>;
+                _handleAttack(op: typeof opponent): Promise<boolean>;
+            };
+            harness.context.battleCoordinator.setBattleMessage(10, 'Stop!');
+            jest.spyOn(ob, 'obReadMsg').mockImplementation(async () => {
+                opponent.hp = 0;
+                return 'Stop!';
+            });
+            const attack = jest.spyOn(ob, '_handleAttack');
+
+            harness.queueKeys('\r', 'A', '\r');
+            await ob.onBattle(opponent, true);
+
+            expect(attack).not.toHaveBeenCalled();
+            expect(harness.outputContains('screams something')).toBe(true);
+            expect(harness.outputContains('Stop!')).toBe(true);
+        });
+    });
+
     describe('onBattle()', () => {
         test('caps gold gained from killing an online opponent', async () => {
+            const victories: unknown[] = [];
             harness = TestHarness.create({
                 playerOverrides: {
                     Record: 10,
@@ -91,6 +233,9 @@ describe('OnlineBattle', () => {
                     def: 100,
                     level: 3,
                 },
+            });
+            harness.context.events.on(event => {
+                if (event.category === 'combat' && event.event === 'victory') victories.push(event);
             });
             harness.context.settings.pvp_gold_loot_cap_factor = 1;
 
@@ -123,6 +268,7 @@ describe('OnlineBattle', () => {
 
             expect(harness.player!.gold).toBe(100 + expectedReward);
             expect(harness.outputContains('You receive')).toBe(true);
+            expect(victories).toEqual([expect.objectContaining({ goldGained: expectedReward, expGained: 50 })]);
         });
 
         test('caps gems gained from killing an online opponent', async () => {

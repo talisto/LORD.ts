@@ -85,6 +85,7 @@ export class WebSocketServer {
         const token = url.searchParams.get('token');
         const ripEnabled = url.searchParams.get('rip') === '1';
         const uiEnabled = url.searchParams.get('ui') === '1';
+        const viewsEnabled = url.searchParams.get('views') === '1';
         const conn = new WebSocketConnection(ws, req);
 
         if (token) {
@@ -98,7 +99,7 @@ export class WebSocketServer {
                 return;
             }
             const ioAdapter = new WebSocketSession();
-            this.sessionManager.startSession(conn, ioAdapter, session.username, ripEnabled, uiEnabled);
+            this.sessionManager.startSession(conn, ioAdapter, session.username, ripEnabled, uiEnabled, viewsEnabled);
         } else {
             this.sessionManager.handleAuth(conn, ripEnabled);
         }

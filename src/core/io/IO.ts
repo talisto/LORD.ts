@@ -10,7 +10,7 @@ import { mswait as _mswait } from '@lordts/util/Util';
 import type { Output } from './Output';
 import type { Input } from './Input';
 import type { GetstrOptions, PromptConfig } from '../types';
-import type { GameEvents, PromptOption, PromptInputMode } from '../GameEvents';
+import type { GameEvents, PromptOption, PromptInputMode, PromptViewInput } from '../GameEvents';
 
 export class IO {
     output: Output;
@@ -128,9 +128,15 @@ export class IO {
      * Flushing ensures all preceding terminal text reaches the client
      * before the prompt JSON message so buttons update correctly.
      */
-    emitPrompt(promptId: string, options: PromptOption[], inputMode?: PromptInputMode, defaultValue?: string): void {
+    emitPrompt(
+        promptId: string,
+        options: PromptOption[],
+        inputMode?: PromptInputMode,
+        defaultValue?: string,
+        view?: PromptViewInput,
+    ): void {
         this.flush();
-        this.events?.emitPrompt(promptId, options, inputMode, defaultValue);
+        this.events?.emitPrompt(promptId, options, inputMode, defaultValue, view);
     }
 
     /**
@@ -197,8 +203,13 @@ export class IO {
         return this.input.getstr(x, y, len, c, c1, str, opts);
     }
 
-    async commandPrompt(promptId?: string, options?: PromptOption[], echo?: boolean): Promise<string> {
-        return this.input.commandPrompt(promptId, options, echo);
+    async withViewOutput<T>(fn: () => Promise<T> | T): Promise<T> {
+        if (!this.events) return await fn();
+        return this.events.withViewOutput(fn);
+    }
+
+    async commandPrompt(promptId?: string, options?: PromptOption[], echo?: boolean, view?: PromptViewInput): Promise<string> {
+        return this.input.commandPrompt(promptId, options, echo, view);
     }
 
     async readStr(timeout: number, regex?: RegExp): Promise<string> {

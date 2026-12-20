@@ -114,6 +114,7 @@ class DarkhorseTavern {
                     "`2 will you hazard? (`00`2 to chicken out)",
             );
             await this.io.lw("`2WAGER : `0", 2);
+            this.io.emitPrompt('tavern_wager', [], 'number');
             ret = parseInt(await this.io.getstr({ len: 11, integer: true }), 10);
             if (isNaN(ret)) {
                 ret = 0;
@@ -583,6 +584,7 @@ class DarkhorseTavern {
             } else if (ich === "P") {
                 await this.io.lln('`0"Ok, enter your practice line."');
                 await this.io.lw("`2Text `0: `%", 2);
+                this.io.emitPrompt('chance_practice', [], 'line');
                 pl = cleanStr(await this.io.getstr({ len: 69 })) as unknown as number;
                 await this.io.sln();
                 await this.io.lln('`0"Here is what that would look like."');
@@ -666,11 +668,13 @@ class DarkhorseTavern {
                 case "E":
                     await this.io.lln('`0"What do you want me to remember about you?"');
                     await this.io.lw(" `2-> `%");
+                    this.io.emitPrompt('oldman_description', [], 'line');
                     l = cleanStr(await this.io.getstr({ len: 70 }));
                     if (l !== "") {
                         this.player.des1 = l;
                         this.player.des = true;
                         await this.io.lw(" `2-> `%");
+                        this.io.emitPrompt('oldman_description', [], 'line');
                         l = cleanStr(await this.io.getstr({ len: 70 }));
                         this.player.des2 = l;
                         await this.io.sln();

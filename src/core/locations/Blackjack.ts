@@ -9,6 +9,7 @@ import { random, prettyInt, dispLen } from '@lordts/util/Util';
 import Lazy from '@lordts/util/Lazy';
 import type IO from '../io/IO';
 import type Player from '../Player';
+import type { BlackjackCardView, BlackjackHandView, BlackjackViewPhase, PromptViewInput } from '../GameEvents';
 import type { UiMode } from '../types';
 
 // Type placeholder for GameContext
@@ -35,6 +36,8 @@ export class Blackjack {
     private bet: number;
     private curlinenum: number;
     private morechk: boolean;
+    private dealerRevealed: boolean = false;
+    private activeHand: number = 0;
 
     constructor(
         private io: IO,
@@ -184,7 +187,7 @@ export class Blackjack {
         this.io.gotoxy(4, 19);
         if (this.rip) await this.io.lw("<CLICK>");
         else await this.io.lw("`2<`0MORE`2>");
-        this.io.emitPrompt('wizmore', [{ key: '\r', label: 'Continue' }]);
+        this.io.emitPrompt('wizmore', [{ key: '\r', label: 'Continue' }], undefined, undefined, this.view('wizmore'));
         await this.io.getkey();
         for (wi = 0; wi < 6; wi += 1) {
             this.io.sw("\b");
@@ -294,7 +297,7 @@ export class Blackjack {
         this.io.emitPrompt('split_confirm', [
             { key: 'Y', label: 'Yes' },
             { key: 'N', label: 'No' },
-        ]);
+        ], undefined, undefined, this.view('split_confirm'));
         let cch = (await this.io.getkey()).toUpperCase();
         if (cch !== "Y") {
             cch = "N";
@@ -350,7 +353,7 @@ export class Blackjack {
             this.io.emitPrompt('double_down_confirm', [
                 { key: 'Y', label: 'Yes' },
                 { key: 'N', label: 'No' },
-            ]);
+            ], undefined, undefined, this.view('double_down_confirm'));
             const cch = (await this.io.getkey()).toUpperCase();
             if (cch === "N") {
                 return 'declined';
@@ -456,10 +459,11 @@ export class Blackjack {
             await this.io.lw("`2(`0H`2)it");
             this.io.gotoxy(67, 12);
             await this.io.lw("`2(`0S`2)tay");
+            this.activeHand = hand;
             this.io.emitPrompt('hit_stay', [
                 { key: 'H', label: 'Hit' },
                 { key: 'S', label: 'Stay' },
-            ]);
+            ], undefined, undefined, this.view('hit_stay'));
             const cch = (await this.io.getkey()).toUpperCase();
             if (cch === "S") {
                 if (this.hands.player.length === 1) {
@@ -481,6 +485,7 @@ export class Blackjack {
         await this.drawCard(24, 1, '▒▒▒  ', false);
         await this.io.mswait(500);
         await this.drawCard(24, 1, this.getCpic(this.hands.dealer[0][1]), false);
+        this.dealerRevealed = true;
         await this.showTotal(false, this.handTotal(this.hands.dealer[0]), 0);
         let dtotal: number;
         while (true) {
@@ -542,6 +547,8 @@ export class Blackjack {
             this.io.foreground(4);
             this.io.background(2);
             this.io.gotoxy(37, 19);
+            this.bet = 0;
+            this.io.emitPrompt('blackjack_bet', [], 'number', '200', this.view('blackjack_bet'));
             this.bet = parseInt(
                 (await this.io.getstr({ x: 38, y: 19, len: 8, c: 1, c1: 15, edit: "200", integer: true, inputBox: true, select: true })).trim(),
                 10,
@@ -914,6 +921,8 @@ export class Blackjack {
             }
             this.hands.dealer = [[]];
             this.hands.player = [[]];
+            this.dealerRevealed = false;
+            this.activeHand = 0;
             // DIFF: startgold was reset to this.player.gold here.
             // startgold = this.player.gold;
             this.io.gotoxy(0, 21);
@@ -953,7 +962,7 @@ export class Blackjack {
             this.io.emitPrompt('play_again', [
                 { key: 'Y', label: 'Yes' },
                 { key: 'N', label: 'No' },
-            ]);
+            ], undefined, undefined, this.view('play_again'));
             ch = (await this.io.getkey()).toUpperCase();
             if (ch !== "Y") {
                 ch = "N";
@@ -997,7 +1006,7 @@ export class Blackjack {
                 ch = await this.io.commandPrompt('blackjack_menu', [
                     { key: 'G', label: 'Give the game a chance' },
                     { key: 'T', label: 'Tell the Dwarf to screw off' },
-                ], false);
+                ], false, this.view('blackjack_menu'));
             } while ("GT?".indexOf(ch) === -1);
             await this.io.sln();
             this.io.foreground(0);
@@ -1030,6 +1039,49 @@ export class Blackjack {
     // Legacy method for backward compatibility
     async blackjack(): Promise<void> {
         await this.run();
+    }
+
+    // Public, visible state only. Face-down cards never include their rank or suit.
+    private cardView(card: Card): BlackjackCardView {
+        return {
+            rank: this.faces[card.val],
+            suit: this.suits[card.suit],
+            red: card.suit === 1 || card.suit === 3,
+        };
+    }
+
+    private handView(hand: Card[]): BlackjackHandView {
+        const total = this.handTotal(hand);
+        return { cards: hand.map(card => this.cardView(card)), total, busted: total > 21 };
+    }
+
+    private view(promptId: BlackjackViewPhase): PromptViewInput {
+        const dealer = this.hands.dealer[0] || [];
+        const dealerCards = dealer.map((card, index) => {
+            if (!this.dealerRevealed && index === 1) return { hidden: true as const };
+            return this.cardView(card);
+        });
+        const hands = this.hands.player
+            .filter(hand => hand.length > 0)
+            .map(hand => this.handView(hand));
+        return {
+            kind: 'blackjack',
+            complete: false,
+            data: {
+                phase: promptId,
+                gold: this.player.gold,
+                bet: this.bet,
+                minBet: 200,
+                maxBet: this.player.level * 1000,
+                dealer: {
+                    cards: dealerCards,
+                    total: this.dealerRevealed && dealer.length > 0 ? this.handTotal(dealer) : null,
+                    revealed: this.dealerRevealed,
+                },
+                hands,
+                activeHand: Math.min(this.activeHand, Math.max(0, hands.length - 1)),
+            },
+        };
     }
 }
 

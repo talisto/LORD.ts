@@ -5,10 +5,31 @@ All notable changes to Legend of the Red Dragon (LORD) are documented in this fi
 This project is a Node.js / TypeScript port of the classic BBS door game LORD v4.08,
 originally created by Seth Able Robinson.
 
-## [Unreleased]
+## Unreleased
+
+### Added
+
+- WebSocket clients can opt into versioned prompt views (`views=1`) and the Blackjack encounter now sends public hands, totals, wagers and the active split hand without exposing face-down cards; a numeric wager prompt replaces the raw line wait
+- The Bank now sends a `bank` prompt view with exact hand and bank balances, phase and a deposit, withdrawal or refusal receipt including the original result line
+- Healer full-heal events and Forest victory events now report applied rewards and costs after caps instead of nominal values
+- PvE battle and Mystical Skills prompts now send a `battle` prompt view with the enemy and player HP snapshots so the Web UI bars stay accurate after skills, healing and other interventions
+- Dragon encounters now emit defeat and victory combat events and identify the dragon in battle snapshots
+- Module visits now accept an optional `hints.json` manifest beside the module with a versioned title, portrait, paragraph, choice-label and amount-field hints; hints are validated and sent only to opted-in sessions, while Game text remains visible and unmodified modules behave exactly as before
+- Resuming a player who stayed at the Red Dragon Inn now emits the `red_dragon_inn` navigation before the resumed inn menu and the Town navigation after leaving, so Web UI clients no longer show a blank Town Square with inn commands
+- Non-interactive single-page `mail_received` events now include the visible mail text for modern clients. Interactive mail keeps its original prompts, and `SessionLogger` logs social events without message text
+- Online duel waiting prompts keep the Run Away option after the timeout even when a battle yell is displayed in the same wait cycle
+- Online duel victories now emit a victory combat event with the applied gold and experience rewards
+- Healers now send a `healer` prompt view with exact HP, gold, price and heal or refusal receipt including the original result line
+- King Arthur's Weapons and Abdul's Armour now send a `shop` prompt view with the equipped item, gold and server stock item names and exact prices
+- Opt-in prompt views now include output coverage. A session observes raw writes before buffering and only marks a `complete` view complete when every write in the interval was classified or recognised field echo; unexpected text downgrades Bank, Healer and shop catalogue views to incomplete
+- Online duels now emit structured challenger, defender, waiting and yell prompt views with public fighter state, class and sex, including a waiting prompt only for opted-in sessions
+- Parent-owned module scopes now wrap every `IGM.handleIgm` call, emitting enter/exit events, tagging and sandboxing module prompts as `source: 'module'` with presentation views stripped, and dropping late child events after a scope ends
 
 ### Fixed
 
+- Negotiated views follow display mode changes and retain unreviewed terminal output. Battle snapshots carry character traits and dragon identity so each client can choose its own art.
+- Module callbacks cannot emit late prompts through their scoped event helpers or send lifecycle messages through the general event emitter.
+- Interactive line and number reads in the Flower Garden, bartender name change, DarkCloak Tavern and Wizard's test now emit prompts before reading input so Web UI clients show a field instead of staying on the previous menu
 - IGM child processes now load the already-authenticated caller record directly instead of rerunning the interactive login flow, preventing launches from crashing when battle-coordinator dependencies are unavailable
 - Legacy winner-history rows stored as plain names, arrays, or nested JSON are recovered instead of hidden, so older realms keep their hall of fame after upgrading or resetting the game
 - `reset-game` no longer skips backfilling the outgoing winner when that player record is stored at an index above the current player count, and it keeps the won round intact if the history write fails

@@ -123,6 +123,12 @@ describe('Forest', () => {
 
             // random(5) must not return 1 → goes to monster fight, not random event
             harness.rng.queueRandomValues([2]);  // random(5) = 2, not 1
+            const victories: Array<{ goldGained?: number; expGained?: number }> = [];
+            harness.context.events.on(event => {
+                if (event.category === 'combat' && event.event === 'victory') victories.push(event);
+            });
+            const goldBefore = harness.player!.gold;
+            const expBefore = harness.player!.exp;
 
             // Queue L to look, A attacks, more \r's for prompts
             const keys: string[] = ['L'];
@@ -135,6 +141,50 @@ describe('Forest', () => {
 
             expect(harness.player!.forest_fights).toBe(14);
             expect(harness.player!.exp).toBeGreaterThan(10);
+            expect(victories).toHaveLength(1);
+            expect(victories[0].goldGained).toBe(harness.player!.gold - goldBefore);
+            expect(victories[0].expGained).toBe(harness.player!.exp - expBefore);
+        });
+
+        test('battle prompts include authoritative HP snapshots for opted-in clients', async () => {
+            harness = TestHarness.create({
+                playerOverrides: {
+                    level: 1,
+                    forest_fights: 15,
+                    hp: 400,
+                    hp_max: 400,
+                    str: 32000,
+                    def: 10000,
+                    gold: 100,
+                    exp: 10,
+                },
+            });
+            harness.context.uiMode.mode = 'modern';
+            harness.context.uiMode.viewsEnabled = true;
+            const views: Array<{ kind: string; complete: boolean; data: Record<string, unknown> }> = [];
+            harness.context.events.on(event => {
+                if (event.category === 'prompt' && event.promptId === 'battle' && event.view) {
+                    views.push(event.view as unknown as { kind: string; complete: boolean; data: Record<string, unknown> });
+                }
+            });
+            harness.rng.queueRandomValues([2]);
+            const keys: string[] = ['L'];
+            for (let i = 0; i < 20; i++) keys.push('A');
+            keys.push('\r', 'R');
+            harness.queueKeys(...keys);
+
+            await harness.context.forest.run();
+
+            expect(views.length).toBeGreaterThan(0);
+            expect(views[0]).toMatchObject({
+                kind: 'battle', complete: false,
+                data: {
+                    phase: 'battle',
+                    enemy: { name: expect.any(String), hp: expect.any(Number), hpMax: expect.any(Number) },
+                    player: { name: 'TestHero', hp: 400, hpMax: 400 },
+                },
+            });
+            expect((views[0].data.enemy as { hpMax: number }).hpMax).toBeGreaterThan(0);
         });
 
         test('level 1 still rolls the level 1 monster pool when the setting is disabled', async () => {

@@ -17,9 +17,11 @@ import type FileUtils from '@lordts/util/FileUtils';
 import type { IgmDeps } from './IgmDeps';
 import type { IgmClass } from './IgmRunner';
 import type { Settings, Connection, IGMPlace } from '@lordts/core/types';
+import type { GameEvents } from '@lordts/core/GameEvents';
 import type Player from '@lordts/core/Player';
 import { writeInfoFile, removeInfoFile, readInfoFile } from './IgmInfoFile';
 import { ChildProcessBridge } from './ChildProcessBridge';
+import { loadModuleHints } from './ModuleHints';
 import type { InfoFileData } from './IgmInfoFile';
 
 class IGM {
@@ -84,14 +86,35 @@ class IGM {
         return path.isAbsolute(normalized) ? path.normalize(normalized) : path.join(this.baseDir, normalized);
     }
 
+    private createScopedEventsProxy(events: GameEvents, scopeId: number): GameEvents {
+        return new Proxy(events as unknown as Record<string, unknown>, {
+            get: (target: Record<string, unknown>, prop: string | symbol): unknown => {
+                const value: unknown = Reflect.get(target, prop);
+                if (typeof value !== 'function') return value;
+                return (...args: unknown[]): unknown => {
+                    if (prop === 'beginModuleScope' || prop === 'endModuleScope') return undefined;
+                    if (!events.isModuleScopeActive(scopeId)) return undefined;
+                    return (value as (...a: unknown[]) => unknown).apply(events, args);
+                };
+            },
+        }) as unknown as GameEvents;
+    }
+
     /**
      * Proxy around IO that binds all method calls to the original instance.
      * IGMs that destructure methods (e.g. `const { lln } = deps.io`) lose
      * `this` context; the proxy ensures binding is preserved.
      */
-    private createIgmIoProxy(io: IO): IO {
+    private createIgmIoProxy(io: IO, events?: GameEvents, scopeId?: number): IO {
+        const scoped = events && scopeId !== undefined ? this.createScopedEventsProxy(events, scopeId) : undefined;
         return new Proxy(io as unknown as Record<string, unknown>, {
             get: (target: Record<string, unknown>, prop: string | symbol): unknown => {
+                if (scoped && prop === 'events') return scoped;
+                if (events && scopeId !== undefined && prop === 'emitPrompt') {
+                    return (...args: Parameters<IO['emitPrompt']>) => {
+                        if (events.isModuleScopeActive(scopeId)) io.emitPrompt(...args);
+                    };
+                }
                 const value: unknown = Reflect.get(target, prop);
                 if (typeof value !== 'function') {
                     return value;
@@ -102,6 +125,20 @@ class IGM {
     }
 
     async handleIgm(place: IGMPlace): Promise<boolean> {
+        const ctx = this._context.value;
+        const events = ctx.events as GameEvents | undefined;
+        const scopeName = (place.desc || '').replace(/`./g, '').trim().slice(0, 80) || 'Game Module';
+        const hints = events?.viewsActive && place.modulePath ? loadModuleHints(place.modulePath) : undefined;
+        const scopeId = events?.beginModuleScope(scopeName, hints);
+        try {
+            return await this._runIgmInScope(place, scopeId);
+        } finally {
+            if (events && scopeId !== undefined) events.endModuleScope(scopeId);
+        }
+    }
+
+    private async _runIgmInScope(place: IGMPlace, scopeId?: number): Promise<boolean> {
+        const ctx = this._context.value;
         const modulePath = place.modulePath;
 
         // ── External process IGM ────────────────────────────────────────
@@ -109,7 +146,6 @@ class IGM {
         // it as a child process and bridge I/O. Prefers .ts (run via tsx in dev).
         const mainEntryPath = this._resolveMainEntry(place);
         if (mainEntryPath) {
-            const ctx = this._context.value;
             if (!ctx.player) throw new Error('IGM requires player to be initialized');
             if (!ctx.state) throw new Error('IGM requires state to be initialized');
 
@@ -165,6 +201,7 @@ class IGM {
 
             const bridge = new ChildProcessBridge(session, child, {
                 parentEvents: ctx.events ?? undefined,
+                scopeId,
             });
             const exitCode = await bridge.bridge();
 
@@ -200,10 +237,9 @@ class IGM {
             // eslint-disable-next-line @typescript-eslint/no-require-imports
             const exported = require(modulePath) as Record<string, unknown>;
             const IgmCtor = ((exported && exported.default) ? exported.default : exported) as IgmClass;
-            const ctx = this._context.value;
             if (!ctx.player) throw new Error('IGM requires player to be initialized');
             if (!ctx.state) throw new Error('IGM requires state to be initialized');
-            const igmIo = this.createIgmIoProxy(ctx.io);
+            const igmIo = this.createIgmIoProxy(ctx.io, ctx.events ?? undefined, scopeId);
             const igmDeps: IgmDeps = {
                 io: igmIo,
                 fileUtils: ctx.fileUtils,

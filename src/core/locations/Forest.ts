@@ -599,12 +599,14 @@ class Forest {
             await this.io.lln("You have killed " + enemy.name + "`%!");
             await this.io.sln();
             this.io.foreground(2);
+            let goldGained = 0;
             if (enemy.gold > 0) {
                 tmp = this.player.gold;
                 this.player.gold += enemy.gold;
                 if (this.player.gold > 2000000000) {
                     this.player.gold = 2000000000;
                 }
+                goldGained = this.player.gold - tmp;
                 if (tmp === this.player.gold) {
                     await this.io.sln("You don't find any gold, but you do get");
                 } else {
@@ -614,13 +616,14 @@ class Forest {
                 await this.io.sln("You don't find any gold, but you do get");
             }
             await this.io.lln("`0 " + prettyInt(enemy.exp) + "`2 experience!", 0);
+            const expBefore = this.player.exp;
             this.player.exp += enemy.exp;
-            this.io.events?.emitCombatEnd('victory', enemy.name, enemy.gold, enemy.exp);
             if (this.player.exp > 2000000000) {
                 this.player.exp = 2000000000;
                 this.io.foreground(10);
                 await this.io.sln("Wow, you have a LOT of experience!", 0);
             }
+            this.io.events?.emitCombatEnd('victory', enemy.name, goldGained, this.player.exp - expBefore);
             await this.io.sln();
             await this.io.more();
             await this.dailyMaint.tournamentCheck();
@@ -745,6 +748,7 @@ class Forest {
             await this.io.sln();
             await this.io.lln("`0Jennie?  Jennie Garth?");
             await this.io.lw("`2Define her. ", 2);
+            this.io.emitPrompt('jennie_define', [], 'line');
             const definition = cleanStr((await this.io.getstr({ x: 0, y: 0, len: 4, c: 1, c1: 15, edit: "" })).toUpperCase());
             this.curlinenum = 1;
             await this.io.sln();

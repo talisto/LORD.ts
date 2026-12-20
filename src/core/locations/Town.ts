@@ -264,15 +264,15 @@ class Town {
 
         this.io.foreground(5);
         await this.io.sln();
-        this.io.events?.emitNavigation('enter', 'town');
 
         if (this.player.inn) {
+            this.io.events?.emitNavigation('enter', 'red_dragon_inn');
             await this.redDragonInn.run();
             if (this.player.dead) {
                 return;
             }
         }
-
+        this.io.events?.emitNavigation('enter', 'town');
 
         await this.menu();
         do {

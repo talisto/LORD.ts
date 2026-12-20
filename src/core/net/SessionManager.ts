@@ -111,7 +111,7 @@ export class SessionManager {
      * Start a game session for an authenticated user.
      * The caller is responsible for creating and providing the ISession.
      */
-    startSession(conn: IConnection, adapter: ISession, username: string, ripEnabled: boolean, uiEnabled: boolean = false): void {
+    startSession(conn: IConnection, adapter: ISession, username: string, ripEnabled: boolean, uiEnabled: boolean = false, viewsEnabled: boolean = false): void {
         if (this.maintenanceMode) {
             adapter.write(this.MAINTENANCE_MESSAGE);
             adapter.flush();
@@ -163,7 +163,7 @@ export class SessionManager {
         }
 
         // Build the game context
-        const ctx = new GameContext(this.execDir, adapter, username, ripEnabled, remoteIp, nodeId, this.storage, uiEnabled);
+        const ctx = new GameContext(this.execDir, adapter, username, ripEnabled, remoteIp, nodeId, this.storage, uiEnabled, false, viewsEnabled);
         this.activeContexts.set(username, ctx);
 
         // Wire game events to JSON-capable transports (WebSocket).

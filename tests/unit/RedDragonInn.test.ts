@@ -92,6 +92,28 @@ describe('RedDragonInn', () => {
         );
     });
 
+    describe('_handleChangeName', () => {
+        test('announces the alias line prompt before reading the new name', async () => {
+            mockIo.more = jest.fn().mockResolvedValue(undefined);
+            mockIo.getkey.mockResolvedValueOnce('Y').mockResolvedValueOnce('Y');
+            mockIo.getstr.mockResolvedValueOnce('Newname');
+            Object.assign(mockPlayer, {
+                name: 'Oldname', gold: 1000, level: 1, clss: 1, Record: 3,
+                playerLength: jest.fn(() => 0), playerGet: jest.fn(),
+                checkName: jest.fn().mockResolvedValue(true),
+            });
+            mockState.latesthero = 'Oldname';
+            mockState.putState = jest.fn();
+
+            await inn._handleChangeName();
+
+            expect(mockIo.emitPrompt).toHaveBeenCalledWith('new_name_entry', [], 'line');
+            expect(mockIo.emitPrompt).toHaveBeenCalledWith('new_name_confirm', [{ key: 'Y', label: 'Yes' }, { key: 'N', label: 'No' }]);
+            expect(mockPlayer.name).toBe('Newname');
+            expect(mockPlayer.gold).toBe(500);
+        });
+    });
+
     describe('converse - conversation board', () => {
         test('adding a message does not throw', async () => {
             await expect(inn.converse(false)).resolves.not.toThrow();

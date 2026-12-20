@@ -9,8 +9,11 @@ import { prettyInt } from '@lordts/util/Util';
 import type IO from '../io/IO';
 import type Player from '../Player';
 import type { UiMode } from '../types';
+import type { HealerReceiptView, HealerViewPhase, PromptViewInput } from '../GameEvents';
 
 export class Healers {
+    private pendingResult?: { receipt: HealerReceiptView; line: string };
+
     constructor(
         private io: IO,
         private player: Player,
@@ -19,6 +22,24 @@ export class Healers {
 
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
     get modern(): boolean { return this._uiMode.mode === 'modern'; }
+
+    private healerView(phase: HealerViewPhase): PromptViewInput {
+        const pending = phase === 'healers_menu' ? this.pendingResult : undefined;
+        if (phase === 'healers_menu') this.pendingResult = undefined;
+        return {
+            kind: 'healer',
+            complete: true,
+            ...(pending ? { lines: [{ role: 'result', text: pending.line }] } : {}),
+            data: {
+                phase,
+                hp: this.player.hp,
+                hpMax: this.player.hp_max,
+                gold: this.player.gold,
+                price: 5 * this.player.level,
+                ...(pending ? { receipt: pending.receipt } : {}),
+            },
+        };
+    }
 
     // ── Healer operations ────────────────────────────────────────────
 
@@ -47,16 +68,18 @@ export class Healers {
             if (this.player.gold >= need * 5 * this.player.level) {
                 this.player.hp += need;
                 await this.io.lln("`0" + prettyInt(need) + "`2 hit points are healed and you feel much better.");
-                this.player.gold -= need * 5 * this.player.level;
-                this.io.events?.emitPlayer('healed', { hp: need,  cost: (afford * 5 * this.player.level)});
-                this.io.events?.emitEconomy('gold_lost', need * 5 * this.player.level, 'healing');
+                const cost = need * 5 * this.player.level;
+                this.player.gold -= cost;
+                this.io.events?.emitPlayer('healed', { hp: need, cost });
+                this.io.events?.emitEconomy('gold_lost', cost, 'healing');
                 ret = true;
             } else if (afford < need) {
                 this.player.hp += afford;
                 await this.io.lln("`0" + prettyInt(afford) + "`2 hit points are healed and you feel much better.");
-                this.player.gold -= afford * 5 * this.player.level;
-                this.io.events?.emitPlayer('healed', { hp: afford,  cost: (afford * 5 * this.player.level)});
-                this.io.events?.emitEconomy('gold_lost', afford * 5 * this.player.level, 'healing');
+                const cost = afford * 5 * this.player.level;
+                this.player.gold -= cost;
+                this.io.events?.emitPlayer('healed', { hp: afford, cost });
+                this.io.events?.emitEconomy('gold_lost', cost, 'healing');
             }
         }
         await this.io.sln();
@@ -67,41 +90,67 @@ export class Healers {
     private async healSome(): Promise<void> {
         let amt: number;
 
-        this.io.sclrscr();
-        await this.io.sln();
-        await this.io.sln();
-        if (this.rip) {
-            await this.io.lln("`%Healers`#");
-            await this.io.lln(this.io.divider(), 0);
-        }
-        await this.io.sln();
-        await this.io.lw("`2HitPoints: (`0" + prettyInt(this.player.hp) + " `2of `0" + prettyInt(this.player.hp_max) + "`2)", 2);
-        await this.io.lln("`2Gold: `0" + prettyInt(this.player.gold));
-        await this.io.lln("`2(it costs `%" + prettyInt(5 * this.player.level) + " `2to heal 1 hitpoint)");
-        await this.io.sln();
-        await this.io.sln('"How many hit points would you like healed?"');
-        await this.io.lw("`0AMOUNT : `%", 2);
-        this.io.emitPrompt('heal_amount', [], 'number');
+        await this.io.withViewOutput(async () => {
+            this.io.sclrscr();
+            await this.io.sln();
+            await this.io.sln();
+            if (this.rip) {
+                await this.io.lln("`%Healers`#");
+                await this.io.lln(this.io.divider(), 0);
+            }
+            await this.io.sln();
+            await this.io.lw("`2HitPoints: (`0" + prettyInt(this.player.hp) + " `2of `0" + prettyInt(this.player.hp_max) + "`2)", 2);
+            await this.io.lln("`2Gold: `0" + prettyInt(this.player.gold));
+            await this.io.lln("`2(it costs `%" + prettyInt(5 * this.player.level) + " `2to heal 1 hitpoint)");
+            await this.io.sln();
+            await this.io.sln('"How many hit points would you like healed?"');
+            await this.io.lw("`0AMOUNT : `%", 2);
+        });
+        this.io.emitPrompt('heal_amount', [], 'number', undefined, this.healerView('heal_amount'));
         amt = parseInt(await this.io.getstr({ len: 5, integer: true }), 10);
         if (isNaN(amt)) {
             amt = 0;
         }
-        await this.io.sln();
+        const price = 5 * this.player.level;
         if (amt === 0) {
-            await this.io.sln('"Maybe some other time.."');
+            const line = '"Maybe some other time.."';
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln(line);
+            });
+            this.pendingResult = { receipt: { operation: 'heal', healed: 0, cost: 0 }, line };
         } else if (amt < 0) {
-            await this.io.sln('"Uh...Wouldn\'t that be hurting yourself?!"');
+            const line = '"Uh...Wouldn\'t that be hurting yourself?!"';
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln(line);
+            });
+            this.pendingResult = { receipt: { operation: 'heal', refused: true }, line };
         } else {
-            if (amt * (5 * this.player.level) > this.player.gold) {
-                await this.io.sln("\"I'm afraid you don't have enough gold to cover that.\"");
+            if (amt * price > this.player.gold) {
+                const line = "\"I'm afraid you don't have enough gold to cover that.\"";
+                await this.io.withViewOutput(async () => {
+                    await this.io.sln();
+                    await this.io.sln(line);
+                });
+                this.pendingResult = { receipt: { operation: 'heal', refused: true }, line };
             } else if (amt > this.player.hp_max - this.player.hp) {
-                await this.io.sln('"It would be deadly to over heal yourself!!"');
+                const line = '"It would be deadly to over heal yourself!!"';
+                await this.io.withViewOutput(async () => {
+                    await this.io.sln();
+                    await this.io.sln(line);
+                });
+                this.pendingResult = { receipt: { operation: 'heal', refused: true }, line };
             } else {
-                await this.io.sln("Done!");
-                this.player.gold = this.player.gold - amt * 5 * this.player.level;
+                await this.io.withViewOutput(async () => {
+                    await this.io.sln();
+                    await this.io.sln("Done!");
+                });
+                this.player.gold = this.player.gold - amt * price;
                 this.player.hp += amt;
-                this.io.events?.emitPlayer('healed', { hp: amt,  cost: (amt * 5 * this.player.level)});
-                this.io.events?.emitEconomy('gold_lost', amt * 5 * this.player.level, 'healing');
+                this.pendingResult = { receipt: { operation: 'heal', healed: amt, cost: amt * price }, line: 'Done!' };
+                this.io.events?.emitPlayer('healed', { hp: amt,  cost: (amt * price)});
+                this.io.events?.emitEconomy('gold_lost', amt * price, 'healing');
             }
         }
     }
@@ -141,18 +190,20 @@ export class Healers {
         }
 
         do {
-            await this.io.sln();
-            await this.io.lln("`3`2HitPoints: (`0" + prettyInt(this.player.hp) + " `2of`0 " + prettyInt(this.player.hp_max) + "`2)");
-            if (this.rip) await this.io.sln();
-            await this.io.lln("`2Gold: `0" + prettyInt(this.player.gold));
-            await this.io.lln("`2(it costs `%" + prettyInt(5 * this.player.level) + "`2 to heal 1 hitpoint)");
-            await this.io.sln();
-            if (!this.rip && !this.modern) await this.io.lln("`5The Healers`2   (H,C,R)  (`0? for menu`2)");
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.lln("`3`2HitPoints: (`0" + prettyInt(this.player.hp) + " `2of`0 " + prettyInt(this.player.hp_max) + "`2)");
+                if (this.rip) await this.io.sln();
+                await this.io.lln("`2Gold: `0" + prettyInt(this.player.gold));
+                await this.io.lln("`2(it costs `%" + prettyInt(5 * this.player.level) + "`2 to heal 1 hitpoint)");
+                await this.io.sln();
+                if (!this.rip && !this.modern) await this.io.lln("`5The Healers`2   (H,C,R)  (`0? for menu`2)");
+            });
             ch = await this.io.commandPrompt('healers_menu', [
                 { key: 'H', label: 'Heal All' },
                 { key: 'C', label: 'Heal Some' },
                 { key: 'R', label: 'Return' },
-            ]);
+            ], undefined, this.healerView('healers_menu'));
             switch (ch) {
                 case "1":
                     await this.io.sln();

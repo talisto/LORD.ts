@@ -95,6 +95,197 @@ export interface PromptOption {
  */
 export type PromptInputMode = 'key' | 'string' | 'number' | 'text' | 'line';
 
+/** Optional presentation metadata attached to a prompt for opted-in clients. */
+export interface PromptViewLine {
+    role?: string;
+    text: string;
+}
+
+export interface BlackjackCardView {
+    hidden?: true;
+    rank?: string;
+    suit?: string;
+    red?: boolean;
+}
+
+export interface BlackjackHandView {
+    cards: BlackjackCardView[];
+    total: number;
+    busted: boolean;
+}
+
+export interface BlackjackDealerView {
+    cards: BlackjackCardView[];
+    total: number | null;
+    revealed: boolean;
+}
+
+export type BlackjackViewPhase =
+    | 'blackjack_menu'
+    | 'blackjack_bet'
+    | 'split_confirm'
+    | 'double_down_confirm'
+    | 'hit_stay'
+    | 'wizmore'
+    | 'play_again';
+
+export interface BlackjackViewData {
+    phase: BlackjackViewPhase;
+    gold: number;
+    bet: number;
+    minBet: number;
+    maxBet: number;
+    dealer: BlackjackDealerView;
+    hands: BlackjackHandView[];
+    activeHand: number;
+}
+
+export interface DuelFighterView {
+    name: string;
+    hp: number;
+    hpMax: number;
+    str?: number;
+    weapon?: string;
+    classId?: number;
+    sex?: string;
+}
+
+export type DuelViewPhase = 'duel_accept' | 'online_battle_wait' | 'online_battle_menu' | 'battle_yell';
+
+export interface DuelViewData {
+    phase: DuelViewPhase;
+    you: DuelFighterView;
+    opponent: DuelFighterView;
+    waiting?: boolean;
+    canYell?: boolean;
+}
+
+export interface PromptViewBase {
+    version: 1;
+    serial: number;
+    source: 'core';
+    complete: boolean;
+    lines?: PromptViewLine[];
+}
+
+export interface BlackjackPromptView extends PromptViewBase {
+    kind: 'blackjack';
+    data: BlackjackViewData;
+}
+
+export interface BankReceiptView {
+    operation: 'deposit' | 'withdraw' | 'transfer';
+    applied?: number;
+    refused?: boolean;
+}
+
+export type BankViewPhase =
+    | 'bank_menu'
+    | 'bank_deposit_amount'
+    | 'bank_withdraw_amount'
+    | 'bank_transfer_amount';
+
+export interface BankViewData {
+    phase: BankViewPhase;
+    hand: number;
+    bank: number;
+    receipt?: BankReceiptView;
+}
+
+export interface BankPromptView extends PromptViewBase {
+    kind: 'bank';
+    data: BankViewData;
+}
+
+export interface DuelPromptView extends PromptViewBase {
+    kind: 'duel';
+    data: DuelViewData;
+}
+
+export interface BattleFighterHpView {
+    name: string;
+    hp: number;
+    hpMax: number;
+    isDragon?: boolean;
+}
+
+export type BattleViewPhase = 'battle' | 'mystical_skills';
+
+export interface BattleViewData {
+    phase: BattleViewPhase;
+    enemy: BattleFighterHpView;
+    player: BattleFighterHpView;
+}
+
+export interface BattlePromptView extends PromptViewBase {
+    kind: 'battle';
+    data: BattleViewData;
+}
+
+export interface HealerReceiptView {
+    operation: 'heal';
+    healed?: number;
+    cost?: number;
+    refused?: boolean;
+}
+
+export type HealerViewPhase = 'healers_menu' | 'heal_amount';
+
+export interface HealerViewData {
+    phase: HealerViewPhase;
+    hp: number;
+    hpMax: number;
+    gold: number;
+    price: number;
+    receipt?: HealerReceiptView;
+}
+
+export interface HealerPromptView extends PromptViewBase {
+    kind: 'healer';
+    data: HealerViewData;
+}
+
+export interface ShopItemView {
+    key: string;
+    name: string;
+    price: number;
+}
+
+export type ShopViewPhase =
+    | 'king_arthurs_menu'
+    | 'abduls_armour_menu'
+    | 'buy_weapon'
+    | 'buy_armour';
+
+export interface ShopViewData {
+    phase: ShopViewPhase;
+    kind: 'weapon' | 'armour';
+    gold: number;
+    equipped: string;
+    items?: ShopItemView[];
+}
+
+export interface ShopPromptView extends PromptViewBase {
+    kind: 'shop';
+    data: ShopViewData;
+}
+
+export type PromptView =
+    | BlackjackPromptView
+    | DuelPromptView
+    | BankPromptView
+    | HealerPromptView
+    | ShopPromptView
+    | BattlePromptView;
+
+export type PromptViewInput =
+    | Omit<BlackjackPromptView, 'version' | 'serial' | 'source'>
+    | Omit<DuelPromptView, 'version' | 'serial' | 'source'>
+    | Omit<BankPromptView, 'version' | 'serial' | 'source'>
+    | Omit<HealerPromptView, 'version' | 'serial' | 'source'>
+    | Omit<ShopPromptView, 'version' | 'serial' | 'source'>
+    | Omit<BattlePromptView, 'version' | 'serial' | 'source'>;
+
 /** The game is waiting for input. */
 export interface PromptEvent extends GameEventBase {
     category: 'prompt';
@@ -107,6 +298,45 @@ export interface PromptEvent extends GameEventBase {
     inputMode?: PromptInputMode;
     /** Pre-filled default value for number/line/text input modes. */
     defaultValue?: string;
+    /** Optional versioned presentation view, only when negotiated and opted in. */
+    view?: PromptView;
+    /** Parent-assigned source. Module prompts always use 'module'. */
+    source?: 'core' | 'module';
+}
+
+/** Declarative presentation hints supplied by a module's optional hints.json. */
+export interface ModuleAmountHint {
+    label?: string;
+    placeholder?: string;
+    help?: string;
+}
+
+export interface ModuleHintChoice {
+    key: string;
+    label: string;
+}
+
+export interface ModulePromptHint {
+    paragraph?: string;
+    choices?: ModuleHintChoice[];
+    amount?: ModuleAmountHint;
+}
+
+export interface ModuleHints {
+    version: 1;
+    title?: string;
+    portrait?: string;
+    paragraph?: string;
+    prompts?: Record<string, ModulePromptHint>;
+}
+
+/** An in-game module took over or released the terminal. */
+export interface ModuleEvent extends GameEventBase {
+    category: 'module';
+    event: 'enter' | 'exit';
+    scopeId: number;
+    name?: string;
+    hints?: ModuleHints;
 }
 
 /** Player stat or status change. */
@@ -153,6 +383,7 @@ export type GameEvent =
     | CombatAttackEvent
     | CombatEndEvent
     | PromptEvent
+    | ModuleEvent
     | PlayerEvent
     | SocialEvent
     | EconomyEvent
@@ -175,6 +406,18 @@ export type GameEventListener = (event: GameEvent) => void;
  */
 export class GameEvents {
     private _listeners: GameEventListener[] = [];
+    private _promptSerial = 0;
+    private _moduleScopeSerial = 0;
+    private _moduleScopes = new Set<number>();
+    private _coverageEnabled = false;
+    private _coverageUncovered = true;
+    private _coverageOverflow = false;
+    private _coverageChars = 0;
+    private _coverageSafeDepth = 0;
+    private _coverageEchoDepth = 0;
+    private static readonly COVERAGE_CHAR_LIMIT = 8192;
+
+    constructor(private _uiMode?: { mode: string; viewsEnabled?: boolean }) {}
 
     /** Subscribe to all game events. */
     on(listener: GameEventListener): void {
@@ -189,13 +432,135 @@ export class GameEvents {
 
     /** Emit an event to all registered listeners. */
     emit(event: GameEvent): void {
+        // Only the owner of a scope may announce its lifecycle.
+        if (event.category === 'module') return;
+        let safeEvent = event;
+        if (this._moduleScopes.size > 0 && event.category === 'prompt') {
+            const { view: _view, ...rest } = event;
+            safeEvent = { ...rest, source: 'module' };
+        }
+        this.#dispatch(safeEvent);
+    }
+
+    #dispatch(safeEvent: GameEvent): void {
         for (const listener of this._listeners) {
             try {
-                listener(event);
+                listener(safeEvent);
             } catch (_e) {
                 // Listeners must not throw - swallow silently to protect game flow.
             }
         }
+    }
+
+    /** Start a parent-owned module scope and notify clients immediately. */
+    beginModuleScope(name?: string, hints?: ModuleHints): number {
+        const scopeId = ++this._moduleScopeSerial;
+        this._moduleScopes.add(scopeId);
+        this.#dispatch({
+            category: 'module',
+            event: 'enter',
+            scopeId,
+            ...(name ? { name } : {}),
+            ...(this.viewsActive && hints ? { hints } : {}),
+            timestamp: new Date().toISOString(),
+        });
+        return scopeId;
+    }
+
+    /** End the module scope. Ignored events from the ended scope cannot leak. */
+    endModuleScope(scopeId: number): void {
+        if (!this._moduleScopes.delete(scopeId)) return;
+        this.#dispatch({
+            category: 'module',
+            event: 'exit',
+            scopeId,
+            timestamp: new Date().toISOString(),
+        });
+    }
+
+    isModuleScopeActive(scopeId: number): boolean {
+        return this._moduleScopes.has(scopeId);
+    }
+
+    /** Whether this connection can receive versioned prompt views. */
+    get viewsActive(): boolean {
+        return this._uiMode?.mode === 'modern' && this._uiMode.viewsEnabled === true;
+    }
+
+    /**
+     * Enable output coverage for an opted-in session. The transport's output
+     * observer must call observeOutput() before bytes are buffered.
+     */
+    enableCoverage(): void {
+        this._coverageEnabled = true;
+        this._coverageUncovered = true;
+        this._coverageOverflow = false;
+        this._coverageChars = 0;
+    }
+
+    /** Record raw terminal output written during the current prompt interval. */
+    observeOutput(data: string, fieldEcho = false): void {
+        if (!this._coverageEnabled) return;
+        if (!this.viewsActive) {
+            this._coverageUncovered = true;
+            return;
+        }
+        this._coverageChars += data.length;
+        if (this._coverageChars > GameEvents.COVERAGE_CHAR_LIMIT) {
+            this._coverageOverflow = true;
+        }
+        if (!fieldEcho && this._coverageSafeDepth === 0 && this._coverageEchoDepth === 0) {
+            this._coverageUncovered = true;
+        }
+    }
+
+    /** Mark reviewed output calls as accounted for in the current interval. */
+    async withViewOutput<T>(fn: () => Promise<T> | T): Promise<T> {
+        if (!this.viewsActive || !this._coverageEnabled) return await fn();
+        this._coverageSafeDepth += 1;
+        try {
+            return await fn();
+        } finally {
+            this._coverageSafeDepth -= 1;
+        }
+    }
+
+    /** Mark recognised field setup output as accounted for synchronously. */
+    withFieldEchoSync<T>(fn: () => T): T {
+        if (!this.viewsActive || !this._coverageEnabled) return fn();
+        this._coverageEchoDepth += 1;
+        try {
+            return fn();
+        } finally {
+            this._coverageEchoDepth -= 1;
+        }
+    }
+
+    /** Mark recognised input-field echo as accounted for in the current interval. */
+    async withFieldEcho<T>(fn: () => Promise<T> | T): Promise<T> {
+        if (!this.viewsActive || !this._coverageEnabled) return await fn();
+        this._coverageEchoDepth += 1;
+        try {
+            return await fn();
+        } finally {
+            this._coverageEchoDepth -= 1;
+        }
+    }
+
+    private takeCoverage(): boolean {
+        const complete = this.viewsActive && this._coverageEnabled &&
+            !this._coverageUncovered && !this._coverageOverflow;
+        // Every prompt consumes the interval since the previous prompt.
+        this._coverageUncovered = !this.viewsActive;
+        this._coverageOverflow = false;
+        this._coverageChars = 0;
+        return complete;
+    }
+
+    /** Forward an event from a module scope, dropping late or untrusted data. */
+    emitFromModule(scopeId: number, event: GameEvent): void {
+        if (!this.isModuleScopeActive(scopeId)) return;
+        this.emit(event);
     }
 
     /** Remove all listeners (used during cleanup). */
@@ -259,9 +624,20 @@ export class GameEvents {
     }
 
     /** Emit a prompt event with available options for the GUI. */
-    emitPrompt(promptId: string, options: PromptOption[], inputMode?: PromptInputMode, defaultValue?: string): void {
+    emitPrompt(
+        promptId: string,
+        options: PromptOption[],
+        inputMode?: PromptInputMode,
+        defaultValue?: string,
+        viewInput?: PromptViewInput,
+    ): void {
         // '?' is a terminal-only 'show menu' key that has no place in GUI button lists.
         const uiOptions = options.filter(o => o.key !== '?');
+        this._promptSerial += 1;
+        const moduleScoped = this._moduleScopes.size > 0;
+        const includeView = !moduleScoped && !!viewInput &&
+            this.viewsActive;
+        const coverageComplete = this.takeCoverage();
         this.emit({
             category: 'prompt',
             event: 'menu',
@@ -269,6 +645,16 @@ export class GameEvents {
             options: uiOptions,
             ...(inputMode ? { inputMode } : {}),
             ...(defaultValue !== undefined ? { defaultValue } : {}),
+            ...(moduleScoped ? { source: 'module' as const } : {}),
+            ...(includeView ? {
+                view: {
+                    ...viewInput,
+                    version: 1 as const,
+                    serial: this._promptSerial,
+                    source: 'core' as const,
+                    complete: viewInput.complete && coverageComplete,
+                } as PromptView,
+            } : {}),
             timestamp: new Date().toISOString(),
         });
     }

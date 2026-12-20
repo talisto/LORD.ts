@@ -23,6 +23,7 @@ import type OnlineBattle from './OnlineBattle';
 import type Player from './Player';
 import type Rankings from './Rankings';
 import type { Settings, PlayerRecord, LoadedPlayerRecord, Monster } from './types';
+import type { PromptViewInput } from './GameEvents';
 import type State from './State';
 import { Lazy } from '@lordts/util/Lazy';
 import { BankTransferAmountPolicy } from './BankTransferAmountPolicy';
@@ -35,6 +36,8 @@ import type { IStorage } from '@lordts/storage/IStorage';
 import type { IBattleCoordinator } from '@lordts/storage/IBattleCoordinator';
 
 class Battle {
+    private battleHpMax = 0;
+
     constructor(
         private io: IO,
         private fileUtils: FileUtils,
@@ -343,6 +346,28 @@ class Battle {
 
     // ── Battle UI ────────────────────────────────────────────────────────
 
+    private battleView(phase: 'battle' | 'mystical_skills', op: Monster): PromptViewInput {
+        const enemyMax = op.hp_max ?? (this.battleHpMax > 0 ? this.battleHpMax : Math.max(1, op.hp));
+        return {
+            kind: 'battle',
+            complete: false,
+            data: {
+                phase,
+                enemy: {
+                    name: cleanStr(op.name),
+                    hp: Math.max(0, op.hp),
+                    hpMax: Math.max(1, enemyMax),
+                    ...(op.is_dragon ? { isDragon: true } : {}),
+                },
+                player: {
+                    name: this.player.name,
+                    hp: Math.max(0, this.player.hp),
+                    hpMax: Math.max(1, this.player.hp_max),
+                },
+            },
+        };
+    }
+
     private async battlePrompt(op: Monster): Promise<void> {
         await this.io.sln();
         await this.io.lln("`2Your Hitpoints : `0" + prettyInt(this.player.hp));
@@ -383,7 +408,7 @@ class Battle {
         if (this.player.levelw > 0) promptOpts.push({ key: 'D', label: 'Death Knight Attack' });
         if (this.player.levelm > 0) promptOpts.push({ key: 'M', label: 'Mystical Skills' });
         if (this.player.levelt > 0) promptOpts.push({ key: 'T', label: 'Thieving Skills' });
-        this.io.emitPrompt('battle', promptOpts);
+        this.io.emitPrompt('battle', promptOpts, undefined, undefined, this.battleView('battle', op));
     }
 
     // DIFF: This is new for the training...
@@ -758,7 +783,7 @@ class Battle {
         if (valid.indexOf('S') !== -1) skillOpts.push({ key: 'S', label: 'Shatter' });
         if (valid.indexOf('M') !== -1) skillOpts.push({ key: 'M', label: 'Mind Heal' });
         skillOpts.push({ key: '\r', label: 'Nothing' });
-        this.io.emitPrompt('mystical_skills', skillOpts);
+        this.io.emitPrompt('mystical_skills', skillOpts, undefined, undefined, this.battleView('mystical_skills', op));
         ch = (await this.io.getkey()).toUpperCase();
         if (valid.indexOf(ch) === -1) {
             ch = "Nothing";
@@ -845,6 +870,7 @@ class Battle {
         let tmp: number;
         let ch: string;
         let mail = "";
+        this.battleHpMax = op.hp_max ?? Math.max(1, op.hp);
 
         // Initiative roll: 10% base chance of being surprised (>90 on d99+1).
         // In PvP against a higher-level opponent, any roll above 60 is forced
@@ -1482,6 +1508,7 @@ class Battle {
         await this.io.lln("`2The Dragon pauses to look at you, then snorts in a Dragon laugh, and delicately rips your head off, with the finesse only a Dragon well practiced in the art could do.  ");
         await this.io.sln();
         await this.log.logLine("`2The `4Red Dragon `2has killed `5" + this.player.name + "`2!");
+        this.io.events?.emitCombatEnd('defeat', 'The Red Dragon');
         this.io.events?.emitPlayer('death', { killedBy: 'The Red Dragon' });
         await this.io.more();
     }
@@ -1490,6 +1517,7 @@ class Battle {
         await this.io.sln();
         await this.io.sln("You have defeated The Red Dragon!");
         await this.io.sln();
+        this.io.events?.emitCombatEnd('victory', 'The Red Dragon');
         await this.io.more();
         if (this.rip) {
             await this.io.showRip("3DRAGON");

@@ -84,6 +84,7 @@ class FlowerGarden {
             if (ich === "Y") {
                 await this.io.lln("`2What would you like them to symbolize?");
                 this.io.sw("  ");
+                this.io.emitPrompt('arrange_flowers_text', [], 'line');
                 message = await this.io.getstr({ x: 0, y: 0, len: 53, c: 1, c1: 15, edit: "" });
                 if (this.settings.funky_flowers) {
                     message = message.replace(/``/g, "");

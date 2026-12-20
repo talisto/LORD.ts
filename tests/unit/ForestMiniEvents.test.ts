@@ -42,6 +42,7 @@ type TestIo = {
     moreNoMail: jest.Mock<Promise<void>, []>;
     sclrscr: jest.Mock<void, []>;
     showBuffer: jest.Mock<Promise<void>, [string?, boolean?, boolean?]>;
+    emitPrompt: jest.Mock<void, [string?, unknown[]?, string?, string?]>;
 };
 
 function makeIo(keys: string[] = [], strs: string[] = []): TestIo {
@@ -61,6 +62,7 @@ function makeIo(keys: string[] = [], strs: string[] = []): TestIo {
         moreNoMail: jest.fn(async () => {}),
         sclrscr: jest.fn(() => {}),
         showBuffer: jest.fn(async () => {}),
+        emitPrompt: jest.fn(),
     };
 }
 
@@ -180,6 +182,7 @@ describe('Forest mini event classes', () => {
 
         expect(player.levelm).toBe(7);
         expect(player.raiseClass).not.toHaveBeenCalled();
+        expect(io.emitPrompt).toHaveBeenCalledWith('mystical_guess', [], 'number');
     });
 
     test('ThiefLevel can run master-thief branch', async () => {

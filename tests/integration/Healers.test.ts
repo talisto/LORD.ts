@@ -45,6 +45,10 @@ describe('Healers', () => {
             });
 
             // H to heal all, then more prompt
+            const healed: Array<{ details?: Record<string, unknown> }> = [];
+            harness.context.events.on(event => {
+                if (event.category === 'player' && event.event === 'healed') healed.push(event);
+            });
             harness.queueKeys('H', '\r');
             await harness.context.healers.run();
 
@@ -52,6 +56,8 @@ describe('Healers', () => {
             // Cost: 10 hp needed * 5 * level(1) = 50 gold
             expect(harness.player!.gold).toBe(950);
             expect(harness.outputContains('healed')).toBe(true);
+            expect(healed).toHaveLength(1);
+            expect(healed[0].details).toEqual({ hp: 10, cost: 50 });
         });
 
         test('partially heals when insufficient gold', async () => {

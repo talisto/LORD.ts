@@ -440,6 +440,47 @@ describe('Mail', () => {
             expect(harness.outputContains('MESSENGER')).toBe(true);
         });
 
+        test('short mail signals the modern Web UI reading sheet without a pager', async () => {
+            harness = TestHarness.create({
+                playerOverrides: { Record: 0 },
+            });
+            delete (harness.context.mail as unknown as Record<string, unknown>).checkMail;
+            harness.context.storage.deleteMail(0);
+            harness.context.uiMode.mode = 'modern';
+            const received: Array<{ details?: Record<string, unknown> }> = [];
+            harness.context.events.on(event => {
+                if (event.category === 'social' && event.event === 'mail_received') received.push(event);
+            });
+
+            harness.context.storage.sendMail(0, 'The messenger brings a short note.');
+            await harness.context.mail.checkMail();
+
+            expect(received).toHaveLength(1);
+            expect(received[0].details).toEqual({
+                lines: 1,
+                text: ['The messenger brings a short note.'],
+            });
+        });
+
+        test('interactive mail keeps its own prompts instead of emitting a local mail sheet', async () => {
+            harness = TestHarness.create({
+                playerOverrides: { Record: 0 },
+            });
+            delete (harness.context.mail as unknown as Record<string, unknown>).checkMail;
+            harness.context.storage.deleteMail(0);
+            harness.context.uiMode.mode = 'modern';
+            const received: Array<{ details?: Record<string, unknown> }> = [];
+            harness.context.events.on(event => {
+                if (event.category === 'social' && event.event === 'mail_received') received.push(event);
+            });
+
+            harness.context.storage.sendMail(0, '`%  ** A Letter **\n`l\n`0  Read me.\n`-001');
+            (harness.context.mail as unknown as { answerMail: (to: number) => Promise<void> }).answerMail = jest.fn();
+            await harness.context.mail.checkMail();
+
+            expect(received).toHaveLength(0);
+        });
+
         test('no output when player has no messages', async () => {
             harness = TestHarness.create({
                 playerOverrides: { Record: 0 },

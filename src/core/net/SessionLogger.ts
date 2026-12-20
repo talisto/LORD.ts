@@ -145,6 +145,10 @@ export class SessionLogger {
                         ? ' opts=[' + event.options.map(o => o.key + ':' + o.label).join(', ') + ']'
                         : ''));
                 break;
+            case 'social':
+                if (!this._shouldLog('info')) return;
+                this._writeRaw('[SOCIAL] ' + event.event);
+                break;
             case 'player':
                 if (!this._shouldLog('info')) return;
                 this._writeRaw('[PLAYER] ' + event.event +

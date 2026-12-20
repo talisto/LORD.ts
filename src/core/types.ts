@@ -131,6 +131,8 @@ export interface UiMode {
     mode: DisplayMode;
     /** RIP-specific: tracks the last RIP screen shown. */
     lastScreen: string;
+    /** Whether this session negotiated the optional versioned prompt views. */
+    viewsEnabled?: boolean;
 }
 
 /**
@@ -189,6 +191,8 @@ export interface ISession {
 
     /** Wire a callback that sends buffered output to the transport. Optional - callback-driven transports. */
     setOutputHandler?(handler: (data: string) => void): void;
+    /** Observe raw output writes before buffering (used by opt-in view coverage). */
+    setOutputObserver?(observer: ((data: string, fieldEcho?: boolean) => void) | undefined): void;
 
     /** Register a RIP graphics message handler. Optional - WebSocket only. */
     setRipHandler?(handler: (msg: RipMessage) => void): void;

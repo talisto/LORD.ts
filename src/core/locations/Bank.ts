@@ -9,6 +9,7 @@ import type { LdyManager } from '../lady/LdyManager';
 import type IO from '../io/IO';
 import type Mail from '../Mail';
 import { BankTransferAmountPolicy } from '../BankTransferAmountPolicy';
+import type { BankReceiptView, BankViewPhase, PromptViewInput } from '../GameEvents';
 import { PlayerIpHistoryPolicy } from '../PlayerIpHistoryPolicy';
 import { PlayerRelationPolicy } from '../PlayerRelationPolicy';
 import type Player from '../Player';
@@ -16,6 +17,7 @@ import type { Settings, PlayerRecord, UiMode } from '../types';
 
 export class Bank {
     private classList: string[];
+    private pendingResult?: { receipt: BankReceiptView; line: string };
 
     constructor(
         private io: IO,
@@ -34,6 +36,22 @@ export class Bank {
     get mail(): Mail { return this._mail.value; }
     get ldyManager(): LdyManager { return this._ldyManager.value; }
 
+    private bankView(phase: BankViewPhase): PromptViewInput {
+        const pending = phase === 'bank_menu' ? this.pendingResult : undefined;
+        if (phase === 'bank_menu') this.pendingResult = undefined;
+        return {
+            kind: 'bank',
+            complete: true,
+            ...(pending ? { lines: [{ role: 'result', text: pending.line }] } : {}),
+            data: {
+                phase,
+                hand: this.player.gold,
+                bank: this.player.bank,
+                ...(pending ? { receipt: pending.receipt } : {}),
+            },
+        };
+    }
+
     async menu(): Promise<void> {
         this.io.sclrscr();
         // Bank screens still come from the stock BANK text/RIP assets so the
@@ -43,18 +61,20 @@ export class Bank {
     }
 
     async prompt(): Promise<void> {
-        await this.io.sln();
-        await this.io.lw("`2Gold In Hand: `0" + prettyInt(this.player.gold), 2);
-        if (this.rip) await this.io.sln();
-        await this.io.lln("`2Gold In Bank: `0" + prettyInt(this.player.bank));
-        if (!this.rip && !this.modern) await this.io.lln("`5The Bank `8(W,D,R,T,Q)  (? for menu)");
+        await this.io.withViewOutput(async () => {
+            await this.io.sln();
+            await this.io.lw("`2Gold In Hand: `0" + prettyInt(this.player.gold), 2);
+            if (this.rip) await this.io.sln();
+            await this.io.lln("`2Gold In Bank: `0" + prettyInt(this.player.bank));
+            if (!this.rip && !this.modern) await this.io.lln("`5The Bank `8(W,D,R,T,Q)  (? for menu)");
+        });
         this.io.emitPrompt('bank_menu', [
             { key: 'W', label: 'Withdraw' },
             { key: 'D', label: 'Deposit' },
             { key: 'R', label: 'Return' },
             { key: 'T', label: 'Transfer' },
             { key: 'Q', label: 'Quit' },
-        ]);
+        ], undefined, undefined, this.bankView('bank_menu'));
     }
 
     async run(): Promise<void> {
@@ -112,24 +132,26 @@ export class Bank {
     }
 
     private async _withdraw(): Promise<void> {
-        if (this.rip) {
+        await this.io.withViewOutput(async () => {
+            if (this.rip) {
+                await this.io.sln();
+                await this.io.lln('`2"How much gold would you like to withdraw?" `0(1 for ALL of it)');
+            } else {
+                await this.io.lln("`c`%Ye Olde Bank`#");
+                await this.io.sln(this.io.divider());
+                await this.io.lln(
+                    "  `2Gold In Hand: `0" +
+                        prettyInt(this.player.gold) +
+                        "  `2Gold In Bank: `0" +
+                        prettyInt(this.player.bank),
+                );
+                await this.io.sln();
+                await this.io.lln('`2"How much gold would you like to withdraw?" `0(1 for ALL of it)');
+            }
             await this.io.sln();
-            await this.io.lln('`2"How much gold would you like to withdraw?" `0(1 for ALL of it)');
-        } else {
-            await this.io.lln("`c`%Ye Olde Bank`#");
-            await this.io.sln(this.io.divider());
-            await this.io.lln(
-                "  `2Gold In Hand: `0" +
-                    prettyInt(this.player.gold) +
-                    "  `2Gold In Bank: `0" +
-                    prettyInt(this.player.bank),
-            );
-            await this.io.sln();
-            await this.io.lln('`2"How much gold would you like to withdraw?" `0(1 for ALL of it)');
-        }
-        await this.io.sln();
-        await this.io.lw("`0AMOUNT : ", 2);
-        this.io.emitPrompt('bank_withdraw_amount', [], 'number');
+            await this.io.lw("`0AMOUNT : ", 2);
+        });
+        this.io.emitPrompt('bank_withdraw_amount', [], 'number', undefined, this.bankView('bank_withdraw_amount'));
         let amt = parseInt(await this.io.getstr({ len: 11, integer: true }), 10);
         if (isNaN(amt)) {
             amt = 0;
@@ -142,43 +164,64 @@ export class Bank {
         if (this.player.gold + amt > 2000000000) {
             amt = 2000000000 - this.player.gold;
         }
+        let result: { receipt: BankReceiptView; line: string };
         if (amt === 0) {
-            await this.io.sln();
-            await this.io.sln('"Okay. Maybe another time."');
+            result = { receipt: { operation: 'withdraw', applied: 0 }, line: '"Okay. Maybe another time."' };
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln(result.line);
+            });
         } else if (amt < 0) {
-            await this.io.sln();
-            await this.io.sln('"Uh...Wouldn\'t that be depositing?!"');
+            result = { receipt: { operation: 'withdraw', refused: true }, line: '"Uh...Wouldn\'t that be depositing?!"' };
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln(result.line);
+            });
         } else if (amt > this.player.bank) {
-            await this.io.sln();
-            await this.io.lln("\"I'm afraid you don't have that much in your account, " + (this.player.sex === "M" ? 'sir."' : "ma'am.\""));
+            result = {
+                receipt: { operation: 'withdraw', refused: true },
+                line: "\"I'm afraid you don't have that much in your account, " + (this.player.sex === "M" ? 'sir."' : "ma'am.\""),
+            };
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.lln(result.line);
+            });
         } else {
-            await this.io.sln();
-            await this.io.sln("Done! " + prettyInt(amt) + " withdrawn.");
+            result = { receipt: { operation: 'withdraw', applied: amt }, line: "Done! " + prettyInt(amt) + " withdrawn." };
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln(result.line);
+            });
             this.player.bank -= amt;
             this.player.gold += amt;
             this.io.events?.emitEconomy('withdraw', amt);
         }
-        if (this.rip || this.modern) await this.prompt();
+        if (this.rip || this.modern) {
+            this.pendingResult = result;
+            await this.prompt();
+        }
     }
 
     private async _deposit(): Promise<void> {
-        if (this.rip) {
-            await this.io.lln('`2"How much gold would you like to deposit?" `0(1 for ALL of it)');
-        } else {
-            await this.io.lln("`c`%Ye Olde Bank`#");
-            await this.io.sln(this.io.divider());
-            await this.io.lln(
-                "  `2Gold In Hand: `0" +
-                    prettyInt(this.player.gold) +
-                    "   `2Gold In Bank: `0" +
-                    prettyInt(this.player.bank),
-            );
+        await this.io.withViewOutput(async () => {
+            if (this.rip) {
+                await this.io.lln('`2"How much gold would you like to deposit?" `0(1 for ALL of it)');
+            } else {
+                await this.io.lln("`c`%Ye Olde Bank`#");
+                await this.io.sln(this.io.divider());
+                await this.io.lln(
+                    "  `2Gold In Hand: `0" +
+                        prettyInt(this.player.gold) +
+                        "   `2Gold In Bank: `0" +
+                        prettyInt(this.player.bank),
+                );
+                await this.io.sln();
+                await this.io.lln('`2"How much gold would you like to deposit?" `0(1 for ALL of it)');
+            }
             await this.io.sln();
-            await this.io.lln('`2"How much gold would you like to deposit?" `0(1 for ALL of it)');
-        }
-        await this.io.sln();
-        await this.io.lw("`0AMOUNT: ", 2);
-        this.io.emitPrompt('bank_deposit_amount', [], 'number');
+            await this.io.lw("`0AMOUNT: ", 2);
+        });
+        this.io.emitPrompt('bank_deposit_amount', [], 'number', undefined, this.bankView('bank_deposit_amount'));
         let amt = parseInt(await this.io.getstr({ len: 11, integer: true }), 10);
         if (isNaN(amt)) {
             amt = 0;
@@ -190,27 +233,49 @@ export class Bank {
         if (this.player.bank + amt > 2000000000) {
             amt = 2000000000 - this.player.bank;
         }
+        let result: { receipt: BankReceiptView; line: string };
         if (amt === 0) {
-            await this.io.sln();
-            await this.io.sln('"Okay. Maybe another time."');
+            result = { receipt: { operation: 'deposit', applied: 0 }, line: '"Okay. Maybe another time."' };
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln(result.line);
+            });
         } else if (amt < 0) {
-            await this.io.sln();
-            await this.io.lln('"Uh...Wouldn\'t that be withdrawing?!"');
+            result = { receipt: { operation: 'deposit', refused: true }, line: '"Uh...Wouldn\'t that be withdrawing?!"' };
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.lln(result.line);
+            });
         } else if (amt > this.player.gold) {
-            await this.io.sln();
-            await this.io.sln("\"I'm afraid you don't have that much on you, " + (this.player.sex === "M" ? 'sir."' : "ma'am.\""));
+            result = {
+                receipt: { operation: 'deposit', refused: true },
+                line: "\"I'm afraid you don't have that much on you, " + (this.player.sex === "M" ? 'sir."' : "ma'am.\""),
+            };
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln(result.line);
+            });
         } else if (this.player.bank >= 2000000000) {
             this.player.bank = 2000000000;
-            await this.io.sln();
-            await this.io.sln("\"I'm sorry, but we can only keep 2,000,000,000 gold at a time. ");
+            result = { receipt: { operation: 'deposit', refused: true }, line: "\"I'm sorry, but we can only keep 2,000,000,000 gold at a time. " };
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln(result.line);
+            });
         } else {
-            await this.io.sln();
-            await this.io.sln("Done! " + prettyInt(amt) + " deposited.");
+            result = { receipt: { operation: 'deposit', applied: amt }, line: "Done! " + prettyInt(amt) + " deposited." };
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln(result.line);
+            });
             this.player.gold -= amt;
             this.player.bank += amt;
             this.io.events?.emitEconomy('deposit', amt);
         }
-        if (this.rip || this.modern) await this.prompt();
+        if (this.rip || this.modern) {
+            this.pendingResult = result;
+            await this.prompt();
+        }
     }
 
     private async _transfer(): Promise<void> {
@@ -221,17 +286,19 @@ export class Bank {
             await this.io.sln();
             return;
         }
-        if (!this.rip) {
-            await this.io.lln("`c`%Ye Olde Bank`#");
-            await this.io.lln(this.io.divider(), 0);
-        }
-        await this.io.lw("`2Gold In Hand: `0" + prettyInt(this.player.gold), 2);
-        if (this.rip) await this.io.sln();
-        await this.io.lln("`2Gold In Bank: `0" + prettyInt(this.player.bank));
-        this.io.foreground(2);
-        await this.io.sln('"How much gold would you like to transfer?"');
-        await this.io.lw("`0AMOUNT : ", 2);
-        this.io.emitPrompt('bank_transfer_amount', [], 'number');
+        await this.io.withViewOutput(async () => {
+            if (!this.rip) {
+                await this.io.lln("`c`%Ye Olde Bank`#");
+                await this.io.lln(this.io.divider(), 0);
+            }
+            await this.io.lw("`2Gold In Hand: `0" + prettyInt(this.player.gold), 2);
+            if (this.rip) await this.io.sln();
+            await this.io.lln("`2Gold In Bank: `0" + prettyInt(this.player.bank));
+            this.io.foreground(2);
+            await this.io.sln('"How much gold would you like to transfer?"');
+            await this.io.lw("`0AMOUNT : ", 2);
+        });
+        this.io.emitPrompt('bank_transfer_amount', [], 'number', undefined, this.bankView('bank_transfer_amount'));
         let amt = parseInt(await this.io.getstr({ len: 11, integer: true }), 10);
         if (isNaN(amt)) {
             amt = 0;
