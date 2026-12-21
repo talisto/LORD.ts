@@ -66,6 +66,37 @@ describe('Character Creation', () => {
             expect(harness.outputContains('Welcome to the realm')).toBe(true);
         });
 
+        test('modern mode shows the creation questions without the legacy name label', async () => {
+            harness = TestHarness.create({ createPlayer: false, username: 'ModernPlayer' });
+            harness.context.uiMode.mode = 'modern';
+            harness.context.uiMode.viewsEnabled = true;
+            const ctx = harness.context;
+            ctx.player!.player = null;
+            ctx.player!.playerLength = jest.fn().mockReturnValue(0);
+            ctx.player!.playerNew = jest.fn().mockImplementation(() => {
+                const rec: Record<string, unknown> = {};
+                for (const def of Player_Def) {
+                    rec[def.prop] = def.def;
+                }
+                rec.Record = 0;
+                rec.Yours = true;
+                rec.put = jest.fn();
+                rec.unLock = jest.fn();
+                rec.reInit = jest.fn();
+                rec.reLoad = jest.fn();
+                return rec as unknown as LoadedPlayerRecord;
+            });
+            ctx.game.hello = jest.fn();
+
+            harness.queueKeys('HeroName', 'Y', 'M', 'K', '\r');
+
+            await ctx.player!.newPlayer();
+
+            expect(harness.outputContains('What would you like as an alias?')).toBe(true);
+            expect(harness.outputContains('Name:')).toBe(false);
+            expect(harness.outputContains('And your gender?')).toBe(true);
+        });
+
         test('creates a female Mystic character', async () => {
             harness = TestHarness.create({ createPlayer: false, username: 'Sorceress' });
             const ctx = harness.context;

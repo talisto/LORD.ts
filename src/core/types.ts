@@ -61,6 +61,8 @@ export interface GetstrOptions {
     integer?: boolean;
     min?: number;
     max?: number;
+    /** Echo typed characters in the terminal (default true; modern UI supplies its own field). */
+    echo?: boolean;
 }
 
 /** Configuration for io.prompt() method */

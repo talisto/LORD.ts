@@ -367,12 +367,13 @@ export class WebSocketSession implements ISession {
     async getstr(mode?: GetstrOptions): Promise<string> {
         if (mode === undefined) mode = {};
         const maxLen = mode.len || 255;
+        const echo = mode.echo !== false;
         let str = mode.edit || '';
 
         // This is intentionally simple terminal-style line editing. The web UI
         // can present richer controls, but the session still behaves like LORD.
         // Show existing text
-        if (str.length > 0) this._printFieldEcho(str);
+        if (str.length > 0 && echo) this._printFieldEcho(str);
 
         while (true) {
             this.flush();
@@ -381,14 +382,14 @@ export class WebSocketSession implements ISession {
             if (ch === 'CONNECTION_CLOSED') break;
 
             if (ch === '\r' || ch === '\n') {
-                if (mode.crlf !== false) this._printFieldEcho('\r\n');
+                if (echo && mode.crlf !== false) this._printFieldEcho('\r\n');
                 break;
             }
             if (ch === '\x1b') break;                     // Escape - cancel
             if (ch === '\x08' || ch === '\x7f') {         // Backspace
                 if (str.length > 0) {
                     str = str.slice(0, -1);
-                    this._printFieldEcho('\x08 \x08');
+                    if (echo) this._printFieldEcho('\x08 \x08');
                 }
                 continue;
             }
@@ -396,7 +397,7 @@ export class WebSocketSession implements ISession {
 
             if (str.length < maxLen) {
                 str += ch[0];
-                this._printFieldEcho(ch[0]);
+                if (echo) this._printFieldEcho(ch[0]);
             }
         }
 

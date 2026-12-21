@@ -7,6 +7,7 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Modern display mode hides the legacy alias prompt label and echoes no typed line input in the terminal, and the character creation gender prompt now prints its original question so the Web UI sheet never shows it as empty.
 - The first character report of a new day can include the original colour-coded daily notices in optional prompt metadata. Clients using these views receive one scrollable report without intermediate terminal page breaks.
 
 - Modern display mode now hides legacy letter menus, menu headers, prompt key labels and `<MORE>`/`<CLICK>` paging markers across locations, shops, combat, taverns, mail, marriage, character creation and the forest events. The same choices and Continue prompts remain available through prompt events, so the Web UI uses its own controls without duplicating text menus in the terminal. Option labels keep remaining skill uses and mystical use-point costs, class selection keeps its flavor lines, and hidden confirmation questions such as seduction, mail replies, duel challenges, brew wishes and name changes stay in the scene text.

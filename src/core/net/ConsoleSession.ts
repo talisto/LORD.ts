@@ -222,24 +222,25 @@ class ConsoleSession implements ISession {
     async getstr(mode?: GetstrOptions): Promise<string> {
         if (mode === undefined) mode = {};
         const maxLen = mode.len || 255;
+        const echo = mode.echo !== false;
         let str = mode.edit || '';
 
         // Show existing text
-        if (str.length > 0) process.stdout.write(str);
+        if (str.length > 0 && echo) process.stdout.write(str);
 
         while (true) {
             const ch = await this.getkey();
             if (ch === 'CONNECTION_CLOSED') break;
 
             if (ch === '\r' || ch === '\n') {
-                if (mode.crlf !== false) process.stdout.write('\r\n');
+                if (echo && mode.crlf !== false) process.stdout.write('\r\n');
                 break;
             }
             if (ch === '\x1b') break;                    // Escape – cancel
             if (ch === '\x08' || ch === '\x7f') {        // Backspace
                 if (str.length > 0) {
                     str = str.slice(0, -1);
-                    process.stdout.write('\x08 \x08');
+                    if (echo) process.stdout.write('\x08 \x08');
                 }
                 continue;
             }
@@ -247,7 +248,7 @@ class ConsoleSession implements ISession {
 
             if (str.length < maxLen) {
                 str += ch[0];
-                process.stdout.write(ch[0]);
+                if (echo) process.stdout.write(ch[0]);
             }
         }
 

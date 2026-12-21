@@ -174,6 +174,7 @@ export class Input {
         mode.edit = str;
         mode.inputBox = true;
         mode.crlf = false;
+        if (mode.echo === undefined) mode.echo = !this.modern;
         if (str.length > 0) {
             mode.select = true;
         }

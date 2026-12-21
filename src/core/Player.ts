@@ -405,8 +405,10 @@ class Player {
             await this.io.sln();
             await this.io.sln();
             await this.io.lln("`0What would you like as an alias? ");
-            await this.io.lln("");
-            await this.io.lw("`2Name: `%", 2);
+            if (!this.modern) {
+                await this.io.lln("");
+                await this.io.lw("`2Name: `%", 2);
+            }
             this.io.emitPrompt('player_name_entry', [], 'line');
             name = await this.io.getstr({ len: 20 });
             if (name === "") {
@@ -473,7 +475,10 @@ class Player {
             "  `2And your gender?  (`0M`2/`0F`2) [`0M`2]: `%",
             [{ key: 'M', label: 'Male' }, { key: 'F', label: 'Female' }],
             'gender_selection',
-            { defaultKey: 'M' }
+            {
+                defaultKey: 'M',
+                ...(this.modern ? { showTextInModern: true, echo: false, trailingBlank: false } : {}),
+            }
         );
 
         np.sex = ch;
