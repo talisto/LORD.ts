@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+## [1.5.0] - 2026-12-21
+
 ### Added
 
 - Optional flirt prompt metadata identifies the character and whether an advance was accepted.
