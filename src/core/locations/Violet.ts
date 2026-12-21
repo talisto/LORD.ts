@@ -5,6 +5,7 @@
  * at the Red Dragon Inn. Manages proposal, acceptance, and the ongoing
  * married-player interactions with per-day visit tracking.
  */
+import { flirtReply } from '../GameEvents';
 import { random, prettyInt } from '@lordts/util/Util';
 import Lazy from '@lordts/util/Lazy';
 import type IO from '../io/IO';
@@ -223,7 +224,7 @@ export class Violet {
         await this.io.sln();
         this.player.seen_violet = true;
         await this.log.logLine('`2`#Violet`2 has refused to marry `0'+this.player.name+'`2!');
-        await this.io.more();
+        await this.io.more(flirtReply('violet', false));
     }
 
     private async completeMarriageProposal(): Promise<void> {
@@ -316,10 +317,11 @@ export class Violet {
         else {
             await this.completeMarriageProposal();
         }
-        await this.io.moreNoMail();
+        await this.io.moreNoMail(flirtReply('violet', this.state.married_to_violet === this.player.Record));
     }
 
     private async carryUpstairs(): Promise<void> {
+        let accepted = false;
         await this.io.sln('You pick Violet up and roughly carry her upstairs and throw her on');
         await this.io.sln('the bed...');
         await this.io.mswait(1500);
@@ -336,6 +338,7 @@ export class Violet {
         else {
             if (this.player.cha > 32) {
                 if (random(3) === 1) {
+                    accepted = true;
                     await this.io.lln('`0She smiles invitingly...  ');
                     await this.io.mswait(1500);
                     await this.io.sln();
@@ -382,7 +385,7 @@ export class Violet {
                 await this.log.logLine('`0'+this.player.name+' `2got kicked in the groin by `#Violet`2!');
             }
         }
-        await this.io.more();
+        await this.io.more(flirtReply('violet', accepted));
     }
 
     private async wink(): Promise<void> {
@@ -390,7 +393,8 @@ export class Violet {
         await this.io.sln();
         await this.io.lln('`%You wink at Violet seductively..');
         await this.io.mswait(1500);
-        if (this.player.cha >= 1) {
+        const accepted = this.player.cha >= 1;
+        if (accepted) {
             this.player.exp += this.player.level * 5;
             await this.io.lln('`2She blushes and smiles!!');
             await this.io.sln('You are making progress with her!');
@@ -402,12 +406,13 @@ export class Violet {
             await this.io.lln('`4She dumps a tankard of ale on your head!!');
             await this.io.sln('The entire bar laughs at your misfortune!!');
         }
-        await this.io.more();
+        await this.io.more(flirtReply('violet', accepted));
     }
 
     private async kiss(): Promise<void> {
         this.player.seen_violet = true;
-        if (this.player.cha >= 2) {
+        const accepted = this.player.cha >= 2;
+        if (accepted) {
             await this.io.lln('`%You take Violet\'s hand and kiss it!');
             await this.io.mswait(1500);
             await this.io.lln('`2She pulls her hand away and laughs merrily!!');
@@ -428,14 +433,15 @@ export class Violet {
                 this.player.hp = 1;
             }
         }
-        await this.io.more();
+        await this.io.more(flirtReply('violet', accepted));
     }
 
     private async peck(): Promise<void> {
         await this.io.lln('`%You attempt to meekly kiss her on the lips, but...');
         await this.io.mswait(1500);
         this.player.seen_violet = true;
-        if (this.player.cha >= 4) {
+        const accepted = this.player.cha >= 4;
+        if (accepted) {
             this.player.exp += this.player.level * 20;
             await this.io.lln('`2She pulls you into a rough embrace, and kisses you');
             await this.io.sln('soundly!!   You are elated!');
@@ -453,14 +459,15 @@ export class Violet {
                 this.player.hp = 1;
             }
         }
-        await this.io.more();
+        await this.io.more(flirtReply('violet', accepted));
     }
 
     private async sit(): Promise<void> {
         await this.io.lln('`%You grab her and throw her on your lap...');
         await this.io.mswait(1500);
         this.player.seen_violet = true;
-        if (this.player.cha >= 8) {
+        const accepted = this.player.cha >= 8;
+        if (accepted) {
             await this.io.lln('`2She laughs and hugs you around the neck!!');
             await this.io.sln('You cherish her warmth!!');
             await this.io.sln();
@@ -479,14 +486,15 @@ export class Violet {
             }
             await this.io.lln('`4YOU LOSE '+prettyInt(this.player.level*5)+' HIT POINTS!');
         }
-        await this.io.more();
+        await this.io.more(flirtReply('violet', accepted));
     }
 
     private async grab(): Promise<void> {
         await this.io.lln('`%You palm her shapely cheeks...`2');
         await this.io.mswait(1500);
         this.player.seen_violet = true;
-        if (this.player.cha >= 16) {
+        const accepted = this.player.cha >= 16;
+        if (accepted) {
             this.player.exp += this.player.level * 40;
             await this.io.sln('She doesn\'t object!  ');
             await this.io.sln('You become over excited and force your hand away!');
@@ -505,7 +513,7 @@ export class Violet {
                 this.player.hp = 1;
             }
         }
-        await this.io.more();
+        await this.io.more(flirtReply('violet', accepted));
     }
 }
 

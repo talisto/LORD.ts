@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "title": "Barak's House",
+  "paragraph": "Visit Barak and his mother for a once-per-day string of silly encounters, arcade challenges and stat surprises.",
+  "prompts": {
+    "barak_visit_menu": {
+      "paragraph": "Barak's house waits ahead. Choose how to arrive or head back.",
+      "choices": [
+        { "key": "K", "label": "Knock on the door" },
+        { "key": "W", "label": "Walk right in" },
+        { "key": "H", "label": "Head back" }
+      ]
+    },
+    "barak_door_menu": {
+      "paragraph": "Barak's mother answers the door. Pick how to respond.",
+      "choices": [
+        { "key": "J", "label": "Chat with her" },
+        { "key": "C", "label": "Borrow some sugar" },
+        { "key": "Y", "label": "Insult her beard" }
+      ]
+    },
+    "barak_sugar_response": {
+      "paragraph": "She reacts to your request. Choose a fight or a laugh.",
+      "choices": [
+        { "key": "Y", "label": "Fight her" },
+        { "key": "L", "label": "Laugh it off" }
+      ]
+    },
+    "barak_shoot_menu": {
+      "paragraph": "Barak has an idea for a game.",
+      "choices": [
+        { "key": "C", "label": "Read his books" },
+        { "key": "W", "label": "Play his game" }
+      ]
+    },
+    "barak_books_response": {
+      "paragraph": "Barak reacts to the mention of books.",
+      "choices": [
+        { "key": "L", "label": "Laugh at him" },
+        { "key": "O", "label": "Offer to read to him" }
+      ]
+    },
+    "barak_beard_response": {
+      "paragraph": "Barak bristles at the insult.",
+      "choices": [
+        { "key": "A", "label": "Agree with him" },
+        { "key": "T", "label": "Tell him off" }
+      ]
+    },
+    "barak_game_response": {
+      "paragraph": "Barak is eager to play.",
+      "choices": [
+        { "key": "O", "label": "OK, play" },
+        { "key": "F", "label": "Forget it" }
+      ]
+    },
+    "barak_apology_response": {
+      "paragraph": "Barak demands satisfaction.",
+      "choices": [
+        { "key": "A", "label": "Apologize" },
+        { "key": "K", "label": "Kick his shin" }
+      ]
+    },
+    "barak_maze_direction": {
+      "paragraph": "Guide Barak through the arcade maze. Use W, A, S and D or the arrow keys. Q quits.",
+      "choices": [
+        { "key": "W", "label": "Move up" },
+        { "key": "A", "label": "Move left" },
+        { "key": "S", "label": "Move down" },
+        { "key": "D", "label": "Move right" },
+        { "key": "Q", "label": "Quit the maze" }
+      ]
+    },
+    "barak_hair_continue": {
+      "paragraph": "Press a key to keep playing Barak's hair game."
+    }
+  }
+}

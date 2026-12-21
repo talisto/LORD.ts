@@ -336,19 +336,24 @@ export class SessionManager {
 
     private async _runGameLoop(ctx: GameContext, adapter: ISession, conn: IConnection, username: string, sessionLogger: SessionLogger | null): Promise<void> {
         try {
-            await ctx.game.start();
+            let exit: GameExitError | undefined;
+            try {
+                await ctx.game.start();
+            } catch (error) {
+                if (!(error instanceof GameExitError)) throw error;
+                exit = error;
+            }
+            if (conn.readyState === 1) {
+                adapter.flush();
+                const reason = exit?.reason ?? (ctx.player?.player?.dead ? 'death' : undefined);
+                ctx.events.emitSystem('logout', reason ? { reason } : {});
+            }
         } catch (e: unknown) {
             const error = e as Error;
-            if (error instanceof GameExitError) {
-                // Normal game exit; let connected clients show the login state
-                // instead of treating the close as a dropped connection.
-                ctx.events.emitSystem('logout', {});
-            } else {
-                Sentry.captureException(error);
-                console.error(`[session] ${username} error:`, error?.message || e);
-                if (conn.readyState === 1) {
-                    conn.send('\r\n\x1b[1;31m*** Internal error: ' + (error?.message || e) + ' ***\x1b[0m\r\n');
-                }
+            Sentry.captureException(error);
+            console.error(`[session] ${username} error:`, error?.message || e);
+            if (conn.readyState === 1) {
+                conn.send('\r\n\x1b[1;31m*** Internal error: ' + (error?.message || e) + ' ***\x1b[0m\r\n');
             }
         } finally {
             sessionLogger?.close();

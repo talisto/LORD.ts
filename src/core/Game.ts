@@ -154,7 +154,7 @@ class Game {
                 this.player.on_now = false;
                 this.player.put();
                 await this.io.sln();
-                return;
+                throw new GameExitError('killed_today');
             }
             await this.io.sln();
         } else {

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "title": "Seth's Lotto",
+  "paragraph": "Buy a daily lottery ticket and try to match four digits. Tickets cost 10 gold times your level.",
+  "prompts": {
+    "lotto_play": {
+      "paragraph": "A ticket costs 10 gold times your level. Prizes scale with your level.",
+      "choices": [
+        { "key": "Y", "label": "Buy a ticket" },
+        { "key": "N", "label": "Not today" }
+      ]
+    },
+    "lotto_code": {
+      "paragraph": "Enter a four-digit code using the digits 0 through 9."
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "title": "The Warrior's Graveyard",
+  "paragraph": "Rob graves, buy strange Lemon-Aide and meet the graveyard's residents, including a few ghosts with challenges of their own.",
+  "prompts": {
+    "gravyard_rob_grave": {
+      "paragraph": "You can rob this grave for its gold and gems, or leave it in peace."
+    },
+    "gravyard_play": {
+      "paragraph": "The Hag wants to play her marble game.",
+      "choices": [
+        { "key": "Y", "label": "Play the marble game" },
+        { "key": "N", "label": "Decline" }
+      ]
+    },
+    "gravyard_wager": {
+      "amount": {
+        "label": "Wager gold",
+        "placeholder": "1 to your gold, up to 1,000,000",
+        "help": "The Hag's marble game can lose your bet, return it or double it."
+      }
+    },
+    "gravyard_lemonade": {
+      "paragraph": "The Juice-Seller offers a mysterious Lemon-Aide. Its effects are unpredictable.",
+      "choices": [
+        { "key": "Y", "label": "Buy a Lemon-Aide" },
+        { "key": "N", "label": "Decline" }
+      ]
+    },
+    "gravyard_quit_confirm": {
+      "paragraph": "Leave the graveyard and return to Other Places?",
+      "choices": [
+        { "key": "Y", "label": "Leave the graveyard" },
+        { "key": "N", "label": "Stay" }
+      ]
+    }
+  }
+}

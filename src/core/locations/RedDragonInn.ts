@@ -347,7 +347,7 @@ export class RedDragonInn {
             this.io.emitPrompt('rip_continue', [{ key: '\r', label: 'Continue' }]);
             await this.io.getkey();
         }
-        throw new GameExitError();
+        throw new GameExitError('inn');
     }
 
     private async attackInInn(): Promise<void> {

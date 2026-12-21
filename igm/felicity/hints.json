@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "title": "Felicity's Temple",
+  "paragraph": "Explore a hidden temple in the forest. Pray at statues, visit the fountain and see what the temple's residents have in store.",
+  "prompts": {
+    "felicity_thief": {
+      "paragraph": "The Master Thieves wait to see how you answer their challenge.",
+      "choices": [
+        { "key": "G", "label": "Offer a gem" },
+        { "key": "S", "label": "Spit at them" },
+        { "key": "M", "label": "Apologize and back away" }
+      ]
+    },
+    "felicity_death": {
+      "paragraph": "A prisoner waits for your judgment.",
+      "choices": [
+        { "key": "1", "label": "Decapitate him" },
+        { "key": "2", "label": "Release him" }
+      ]
+    },
+    "felicity_wizard_guess": {
+      "paragraph": "Guess the old man's number between 1 and 100. You have six tries.",
+      "amount": {
+        "label": "Your guess",
+        "placeholder": "1 to 100",
+        "help": "Six tries to guess the number."
+      }
+    },
+    "felicity_quit": {
+      "paragraph": "Leave the temple and return to Other Places?",
+      "choices": [
+        { "key": "Y", "label": "Leave the temple" },
+        { "key": "N", "label": "Stay" }
+      ]
+    },
+    "felicity_sell_horse": {
+      "paragraph": "A buyer offers to take your horse off your hands for gold.",
+      "choices": [
+        { "key": "Y", "label": "Sell the horse" },
+        { "key": "N", "label": "Keep the horse" }
+      ]
+    },
+    "felicity_buy_horse": {
+      "paragraph": "A horse is for sale for 1,000,000 gold.",
+      "choices": [
+        { "key": "Y", "label": "Buy the horse" },
+        { "key": "N", "label": "Decline" }
+      ]
+    },
+    "felicity_fairy_release": {
+      "paragraph": "The Fairy Keeper offers to release your fairy.",
+      "choices": [
+        { "key": "Y", "label": "Release the fairy" },
+        { "key": "N", "label": "Keep the fairy" }
+      ]
+    },
+    "felicity_buy_fairy": {
+      "paragraph": "The Fairy Keeper offers a fairy for 750,000 gold.",
+      "choices": [
+        { "key": "Y", "label": "Buy the fairy" },
+        { "key": "N", "label": "Decline" }
+      ]
+    },
+    "felicity_give_kid": {
+      "paragraph": "The nursery offers 250,000 gold for one of your children.",
+      "choices": [
+        { "key": "Y", "label": "Give up a child" },
+        { "key": "N", "label": "Keep the child" }
+      ]
+    },
+    "felicity_adopt_kid": {
+      "paragraph": "Adopt a child from the nursery. The price doubles for each child you already have.",
+      "choices": [
+        { "key": "Y", "label": "Adopt the child" },
+        { "key": "N", "label": "Decline" }
+      ]
+    }
+  }
+}

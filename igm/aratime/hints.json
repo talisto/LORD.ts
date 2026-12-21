@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "title": "Aragorn's Timer",
+  "paragraph": "Aragorn offers a once-per-day guessing game in his cave. Risk some gold and try to name his hidden number.",
+  "prompts": {
+    "enter_cave": {
+      "paragraph": "Entering is optional. Aragorn's game can pay half again your wager, or take it all.",
+      "choices": [
+        { "key": "Y", "label": "Enter the cave" },
+        { "key": "N", "label": "Turn back" }
+      ]
+    },
+    "play_game": {
+      "paragraph": "You get 20 seconds and 15 tries to guess a number from 1 to 1000.",
+      "choices": [
+        { "key": "Y", "label": "Play the guessing game" },
+        { "key": "N", "label": "Decline" }
+      ]
+    },
+    "aratime_wager": {
+      "amount": {
+        "label": "Wager gold",
+        "placeholder": "Amount up to your gold",
+        "help": "A correct guess returns your wager plus half again."
+      }
+    },
+    "aratime_guess": {
+      "amount": {
+        "label": "Your guess",
+        "placeholder": "1 to 1000",
+        "help": "You have 15 tries before the 20 second timer runs out."
+      }
+    }
+  }
+}

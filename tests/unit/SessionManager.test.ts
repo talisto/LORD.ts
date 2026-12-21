@@ -1,5 +1,7 @@
 import { EventEmitter } from 'events';
 import * as path from 'path';
+import Game from '@lordts/core/Game';
+import { GameExitError } from '@lordts/core/GameExitError';
 import { SessionManager } from '@lordts/core/net/SessionManager';
 import type { IConnection } from '@lordts/core/net/ConnectionTypes';
 import type { ISession } from '@lordts/core/types';
@@ -73,6 +75,42 @@ describe('SessionManager', () => {
         expect(sessionManager.getActiveSessionCount()).toBe(0);
         sessionManager.shutdown();
     });
+
+    test.each(['return', 'death', 'killed_today', 'fields', 'inn'] as const)(
+        'flushes final output and sends one logout before close (%s)', async outcome => {
+            const storage = new SqliteStorage(':memory:');
+            const manager = new SessionManager(projectRoot, projectRoot, storage as unknown as IStorage, {} as AuthManager);
+            const conn = new TestConnection();
+            conn.supportsJsonMessages = true;
+            const adapter = new WebSocketSession();
+            const start = jest.spyOn(Game.prototype, 'start').mockImplementationOnce(async function (this: Game) {
+                adapter.write('last line');
+                if (outcome === 'return') return;
+                if (outcome === 'death') {
+                    this.player.player = this.player.playerNew(true);
+                    this.player.dead = true;
+                    throw new GameExitError();
+                }
+                throw new GameExitError(outcome);
+            });
+            try {
+                manager.startSession(conn, adapter, 'testuser', false);
+                await flushAsync();
+                const events = conn.sendJson.mock.calls.map(([event]) => event);
+                const logout = events.filter(event => event.event === 'logout');
+                expect(logout).toHaveLength(1);
+                expect(logout[0].details).toEqual(outcome === 'return' ? {} : { reason: outcome });
+                const order = conn.sendJson.mock.invocationCallOrder[events.indexOf(logout[0])];
+                expect(conn.send).toHaveBeenCalledWith(expect.stringContaining('last line'));
+                expect(conn.send.mock.invocationCallOrder[0]).toBeLessThan(order);
+                expect(order).toBeLessThan(conn.close.mock.invocationCallOrder[0]);
+            } finally {
+                start.mockRestore();
+                manager.shutdown();
+                storage.close();
+            }
+        },
+    );
 
     test('non-JSON sessions keep RIP screens in the raw terminal stream', async () => {
         const storage = new SqliteStorage(':memory:');

@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "title": "FreeWorld II",
+  "paragraph": "Explore a magical land full of random encounters. You can play the High Chancellor's number game, make a wish and meet the OLE MAN once per day.",
+  "prompts": {
+    "fw2_main_menu": {
+      "paragraph": "Choose where to head in FreeWorld II.",
+      "choices": [
+        { "key": "W", "label": "Walk Around" },
+        { "key": "H", "label": "Visit the High Chancellor" },
+        { "key": "V", "label": "View Stats" },
+        { "key": "I", "label": "Info" },
+        { "key": "Q", "label": "Quit" }
+      ]
+    },
+    "fw2_chancellor_offer": {
+      "paragraph": "The High Chancellor offers a number guessing game with a 50,000 gold prize.",
+      "choices": [
+        { "key": "Y", "label": "Play the guessing game" },
+        { "key": "N", "label": "Decline" }
+      ]
+    },
+    "fw2_chancellor_guess": {
+      "amount": {
+        "label": "Your guess",
+        "placeholder": "1 to 100",
+        "help": "Five tries to guess the number and win 50,000 gold."
+      }
+    },
+    "fw2_wishing_well": {
+      "paragraph": "Choose one stat or resource to wish for. The well may or may not grant it."
+    },
+    "fw2_fairy_wizard": {
+      "paragraph": "The Great Fairy Wizard offers gold in exchange for a fairy.",
+      "choices": [
+        { "key": "Y", "label": "Accept the offer" },
+        { "key": "N", "label": "Decline" }
+      ]
+    },
+    "fw2_leather_pouch": {
+      "paragraph": "A leather pouch lies on the ground. Picking it up is a gamble.",
+      "choices": [
+        { "key": "Y", "label": "Pick it up" },
+        { "key": "N", "label": "Leave it" }
+      ]
+    },
+    "fw2_ole_man": {
+      "paragraph": "The OLE MAN notices you watching. Choose how to react.",
+      "choices": [
+        { "key": "A", "label": "Attack" },
+        { "key": "Q", "label": "Ask a question" },
+        { "key": "L", "label": "Leave" }
+      ]
+    }
+  }
+}

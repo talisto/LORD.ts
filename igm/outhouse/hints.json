@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "title": "The Outhouse",
+  "paragraph": "A quick once-per-day visit where you can trade a forest fight for a chance at a stat change.",
+  "prompts": {
+    "outhouse_chance": {
+      "paragraph": "Sneaking behind the trees is a gamble: you may gain charm or get caught and lose some.",
+      "choices": [
+        { "key": "Y", "label": "Take the chance" },
+        { "key": "N", "label": "Hold it in" }
+      ]
+    },
+    "outhouse_quit_confirm": {
+      "paragraph": "Leave the outhouse and return to Other Places?",
+      "choices": [
+        { "key": "Y", "label": "Leave" },
+        { "key": "N", "label": "Stay" }
+      ]
+    }
+  }
+}

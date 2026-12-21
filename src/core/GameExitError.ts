@@ -12,7 +12,7 @@
  * exits normally.
  */
 export class GameExitError extends Error {
-    constructor() {
+    constructor(readonly reason?: 'killed_today' | 'fields' | 'inn') {
         super('Game session ended');
         this.name = 'GameExitError';
     }

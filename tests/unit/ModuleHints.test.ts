@@ -64,6 +64,28 @@ describe('ModuleHints', () => {
         })).toBeUndefined();
     });
 
+    test('ships validated hints for every player-facing IGM', () => {
+        const igmDir = path.resolve(__dirname, '..', '..', 'igm');
+        const bundled = [
+            'aratime', 'barak', 'felicity', 'freeworld2', 'gravyard', 'lordcave',
+            'lotto', 'oorphans', 'outhouse', 'sandbar', 'teamlord', 'violet',
+        ];
+        const onDisk = fs.readdirSync(igmDir).filter(name => {
+            const dir = path.join(igmDir, name);
+            return fs.statSync(dir).isDirectory();
+        });
+        expect(onDisk.filter(name => fs.existsSync(path.join(igmDir, name, MODULE_HINTS_FILE))).sort())
+            .toEqual([...bundled].sort());
+        for (const name of bundled) {
+            const modulePath = path.join(igmDir, name, `${name}.ts`);
+            const hints = loadModuleHints(modulePath);
+            expect(hints?.title).toBeTruthy();
+            expect(hints?.paragraph).toBeTruthy();
+            expect(hints?.portrait).toBeUndefined();
+            expect(Object.keys(hints?.prompts || {}).length).toBeGreaterThan(0);
+        }
+    });
+
     test('loads hints.json beside a module and ignores missing or invalid files', () => {
         const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lord-hints-'));
         try {

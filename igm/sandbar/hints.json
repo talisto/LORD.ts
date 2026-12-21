@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "title": "Sandtiger's Bar",
+  "paragraph": "Change gold into BarCoins, gamble at the table, shop the Black Market and visit the Old Witch. BarCoins convert back to gold when you leave.",
+  "prompts": {
+    "sandbar_bar_menu": {
+      "paragraph": "The bar is crowded. Choose what to visit or leave for town.",
+      "choices": [
+        { "key": "H", "label": "Gambling Table" },
+        { "key": "T", "label": "Talk to Sandtiger" },
+        { "key": "B", "label": "Black Market" },
+        { "key": "O", "label": "Old Witch" },
+        { "key": "L", "label": "Leave the bar" }
+      ]
+    },
+    "sandbar_coin_trade": {
+      "amount": {
+        "label": "BarCoins to buy",
+        "placeholder": "Up to what you can afford",
+        "help": "Gold is exchanged for BarCoins at the posted rate. Enter 0 to skip."
+      }
+    },
+    "sandbar_play_game": {
+      "paragraph": "A table game is ready to play.",
+      "choices": [
+        { "key": "Y", "label": "Play" },
+        { "key": "N", "label": "Leave the table" }
+      ]
+    },
+    "sandbar_bj_rules": {
+      "paragraph": "The dealer offers to explain Blackjack.",
+      "choices": [
+        { "key": "Y", "label": "Read the rules" },
+        { "key": "N", "label": "Skip the rules" }
+      ]
+    },
+    "sandbar_bj_bet": {
+      "amount": {
+        "label": "Blackjack bet",
+        "placeholder": "BarCoins, or 0 to quit",
+        "help": "A win pays six times your bet. Ties split the winnings."
+      }
+    },
+    "sandbar_bj_play_again": {
+      "paragraph": "Keep playing Blackjack or leave the table.",
+      "choices": [
+        { "key": "Y", "label": "Play another hand" },
+        { "key": "N", "label": "Stop playing" }
+      ]
+    },
+    "sandbar_bj_hit_stay": {
+      "paragraph": "Take another card or stand with your current hand.",
+      "choices": [
+        { "key": "H", "label": "Hit" },
+        { "key": "S", "label": "Stay" }
+      ]
+    },
+    "sandbar_elim_rules": {
+      "paragraph": "The dealer offers to explain Elimination.",
+      "choices": [
+        { "key": "Y", "label": "Read the rules" },
+        { "key": "N", "label": "Skip the rules" }
+      ]
+    },
+    "sandbar_elim_bet": {
+      "amount": {
+        "label": "Elimination bet",
+        "placeholder": "BarCoins, or 0 to quit",
+        "help": "First place pays twice your bet. Second and third pay less."
+      }
+    },
+    "sandbar_elim_trade_keep": {
+      "paragraph": "Keep the card you were dealt or trade it for another.",
+      "choices": [
+        { "key": "T", "label": "Trade the card" },
+        { "key": "K", "label": "Keep the card" }
+      ]
+    },
+    "sandbar_elim_play_again": {
+      "paragraph": "Keep playing Elimination or leave the table.",
+      "choices": [
+        { "key": "Y", "label": "Play another round" },
+        { "key": "N", "label": "Stop playing" }
+      ]
+    },
+    "sandbar_enhance_amount": {
+      "amount": {
+        "label": "How many points",
+        "placeholder": "Up to what you can afford",
+        "help": "Each point costs the shown number of BarCoins."
+      }
+    },
+    "sandbar_dailies_amount": {
+      "amount": {
+        "label": "How many fights",
+        "placeholder": "Up to today's limit",
+        "help": "Daily purchase caps apply to forest and PvP fights."
+      }
+    },
+    "sandbar_expgem_amount": {
+      "amount": {
+        "label": "How many",
+        "placeholder": "Up to what you can afford",
+        "help": "Buy experience or gems with BarCoins."
+      }
+    },
+    "sandbar_talk": {
+      "paragraph": "Type a keyword to ask Sandtiger about the realm. Buy another drink when yours is empty."
+    },
+    "sandbar_witch_confirm": {
+      "paragraph": "Confirm the Old Witch's curse or cancel.",
+      "choices": [
+        { "key": "Y", "label": "Pay and continue" },
+        { "key": "N", "label": "Cancel" }
+      ]
+    }
+  }
+}

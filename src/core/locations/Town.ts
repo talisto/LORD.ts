@@ -164,7 +164,8 @@ class Town {
             this.io.emitPrompt('rip_continue', [{ key: '\r', label: 'Continue' }]);
             await this.io.getkey();
         }
-        throw new GameExitError();
+        this.io.flush();
+        throw new GameExitError('fields');
     }
 
     private async _doQuit(): Promise<boolean> {

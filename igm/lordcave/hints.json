@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "title": "L.O.R.D. Cavern",
+  "paragraph": "Venture into a cave of random events. Each search can bring a riddle, a monster, treasure, a child in need or nothing at all.",
+  "prompts": {
+    "lordcave_cavern_entrance": {
+      "paragraph": "The cave mouth opens before you. Search inside, review your stats or return to town.",
+      "choices": [
+        { "key": "C", "label": "Continue inside" },
+        { "key": "V", "label": "View Stats" },
+        { "key": "R", "label": "Return to town" }
+      ]
+    },
+    "lordcave_inside_cavern": {
+      "paragraph": "You are inside the cavern. Search the tunnel, check your stats or run back to town.",
+      "choices": [
+        { "key": "S", "label": "Search down a tunnel" },
+        { "key": "V", "label": "View Stats" },
+        { "key": "R", "label": "Run back to town" }
+      ]
+    },
+    "lordcave_river_drink": {
+      "paragraph": "The river looks refreshing, but drinking from it could be risky.",
+      "choices": [
+        { "key": "Y", "label": "Drink from the river" },
+        { "key": "N", "label": "Leave it alone" }
+      ]
+    },
+    "lordcave_skeleton": {
+      "paragraph": "A skeleton lies in the tunnel with its possessions still beside it.",
+      "choices": [
+        { "key": "S", "label": "Take something" },
+        { "key": "L", "label": "Let it rest" }
+      ]
+    },
+    "lordcave_adopt_orphan": {
+      "paragraph": "A child has been left alone in the cavern. You can take them in.",
+      "choices": [
+        { "key": "Y", "label": "Adopt the child" },
+        { "key": "N", "label": "Leave them" }
+      ]
+    },
+    "lordcave_help_warrior": {
+      "paragraph": "A warrior calls for help in the dark.",
+      "choices": [
+        { "key": "Y", "label": "Help the warrior" },
+        { "key": "N", "label": "Run away" }
+      ]
+    },
+    "lordcave_troll_answer": {
+      "paragraph": "The bridge keeper demands the answer to a riddle. Type your answer."
+    },
+    "lordcave_riddler_answer": {
+      "paragraph": "The Riddler asks his question. Type your answer."
+    },
+    "lordcave_shiny_river": {
+      "paragraph": "Something shiny glints in the river.",
+      "choices": [
+        { "key": "Y", "label": "Investigate the glint" },
+        { "key": "N", "label": "Leave it a mystery" }
+      ]
+    }
+  }
+}

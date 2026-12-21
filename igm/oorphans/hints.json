@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "title": "Olodrin's Orphanage",
+  "paragraph": "Adopt children, give them up, catch feral children in the fields or trade them for a horse. The orphanage takes in up to 12 children per player.",
+  "prompts": {
+    "oorphans_menu": {
+      "paragraph": "Choose an orphanage service or quit.",
+      "choices": [
+        { "key": "A", "label": "Adopt a child" },
+        { "key": "G", "label": "Give up a child" },
+        { "key": "C", "label": "Catch a feral child" },
+        { "key": "T", "label": "Trade for a horse" },
+        { "key": "Q", "label": "Quit" },
+        { "key": "?", "label": "Help" }
+      ]
+    },
+    "adopt_confirm": {
+      "paragraph": "The adoption price doubles for each child you already have.",
+      "choices": [
+        { "key": "Y", "label": "Adopt this child" },
+        { "key": "N", "label": "No" }
+      ]
+    },
+    "sell_confirm": {
+      "paragraph": "The orphanage pays a fixed 250 gold for a child.",
+      "choices": [
+        { "key": "Y", "label": "Give up this child" },
+        { "key": "N", "label": "No" }
+      ]
+    },
+    "trade_confirm": {
+      "paragraph": "Trade the required number of children for a horse.",
+      "choices": [
+        { "key": "Y", "label": "Make the trade" },
+        { "key": "N", "label": "No" }
+      ]
+    }
+  }
+}

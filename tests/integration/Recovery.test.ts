@@ -26,6 +26,20 @@ describe('Recovery prompts', () => {
         expect(harness.outputContains('TEN PERCENT OF EXPERIENCE')).toBe(true);
     });
 
+    test('re-entering after dying today exits without an extra keypress', async () => {
+        const player = harness.player!;
+        player.dead = true;
+        player.hp = 0;
+        player.time = harness.context.state!.days;
+
+        await expect(harness.context.game.hello()).rejects.toMatchObject({ reason: 'killed_today' });
+
+        expect(pauses).toHaveLength(0);
+        expect(harness.outputContains('killed')).toBe(true);
+        expect(player.on_now).toBe(false);
+        expect(player.dead).toBe(true);
+    });
+
     test('revival is scoped to the first report and views are opt-in', async () => {
         harness.queueKeys('\r', '\r', '\r');
         await harness.context.io.output.showStats(true);

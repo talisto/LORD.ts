@@ -5,6 +5,7 @@
  * marriage storyline with Seth. Integrates LDY script events for custom
  * bard songs defined by the server operator.
  */
+import { flirtReply, type PromptViewInput } from '../GameEvents';
 import { random, prettyInt } from '@lordts/util/Util';
 import Lazy from '@lordts/util/Lazy';
 import type { LdyManager } from '../lady/LdyManager';
@@ -19,6 +20,9 @@ import type { Settings, LoadedPlayerRecord, UiMode } from '../types';
 // Type placeholder for GameContext
 
 export class Bard {
+    // Some replies return directly to the bard menu without a pause.
+    private menuReply?: PromptViewInput;
+
     constructor(
         private io: IO,
         private state: State,
@@ -46,6 +50,7 @@ export class Bard {
     // ── Private romance helpers ──────────────────────────────────────────
 
     private async _seduce(): Promise<void> {
+        let accepted = false;
         const insults: string[] = ["filthy harlot", "slut"];
 
         await this.io.lln("You turn on the charm, moving your body seductively against him, you ask him to come upstairs with you...");
@@ -61,11 +66,13 @@ export class Bard {
             await this.log.logLine(
                 "`%Seth Able `2calls `0" + this.player.name + " `2a `)" + insults[random(insults.length)] + "`2!",
             );
+            this.menuReply = flirtReply('seth', false);
             return;
         }
         if (this.player.cha >= 32) {
             switch (random(4)) {
                 case 2:
+                    accepted = true;
                     await this.io.sln("He smiles invitingly...  ");
                     await this.io.mswait(4000);
                     await this.io.sln();
@@ -105,12 +112,13 @@ export class Bard {
             this.player.hp = 1;
             await this.log.logLine("`5" + this.player.name + " `2 was called a whore by `%Seth Able`2!");
         }
-        await this.io.more();
+        await this.io.more(flirtReply('seth', accepted));
     }
 
     private async _wink(): Promise<void> {
         this.player.seen_violet = true;
-        if (this.player.cha >= 1) {
+        const accepted = this.player.cha >= 1;
+        if (accepted) {
             await this.io.sln();
             this.io.foreground(15);
             await this.io.sln("You wink at Seth Able seductively..");
@@ -131,7 +139,7 @@ export class Bard {
             await this.io.sln("He looks the other way!");
             await this.io.sln("You nearly die of embarrassment!");
         }
-        await this.io.more();
+        await this.io.more(flirtReply('seth', accepted));
     }
 
     private async _flutter(): Promise<void> {
@@ -140,7 +148,8 @@ export class Bard {
         await this.io.sln("You turn to Seth Able and flutter your eyelashes violently..");
         await this.io.mswait(5000);
         this.io.foreground(2);
-        if (this.player.cha >= 2) {
+        const accepted = this.player.cha >= 2;
+        if (accepted) {
             await this.io.sln("He smiles broadly and winks back!");
             await this.io.sln("Your relationship with him is taking off!");
             await this.io.sln();
@@ -159,7 +168,7 @@ export class Bard {
                 this.player.hp = 1;
             }
         }
-        await this.io.more();
+        await this.io.more(flirtReply('seth', accepted));
     }
 
     private async _hanky(): Promise<void> {
@@ -168,7 +177,8 @@ export class Bard {
         await this.io.mswait(5000);
         this.player.seen_violet = true;
         this.io.foreground(2);
-        if (this.player.cha >= 4) {
+        const accepted = this.player.cha >= 4;
+        if (accepted) {
             await this.io.sln("Seth sees it, picks it up and offers it to you!");
             await this.io.sln("He smiles hugely!  You are elated!");
             await this.io.sln();
@@ -187,7 +197,7 @@ export class Bard {
                 this.player.hp = 1;
             }
         }
-        await this.io.more();
+        await this.io.more(flirtReply('seth', accepted));
     }
 
     private async _drink(): Promise<void> {
@@ -196,7 +206,8 @@ export class Bard {
         await this.io.mswait(5000);
         this.player.seen_violet = true;
         this.io.foreground(2);
-        if (this.player.cha >= 8) {
+        const accepted = this.player.cha >= 8;
+        if (accepted) {
             await this.io.lln("He buys you the most expensive drink in the house, and gives you a hug!  You cherish his warmth!");
             await this.io.sln();
             this.io.foreground(15);
@@ -214,7 +225,7 @@ export class Bard {
                 this.player.hp = 1;
             }
         }
-        await this.io.more();
+        await this.io.more(flirtReply('seth', accepted));
     }
 
     private async _kiss(): Promise<void> {
@@ -223,7 +234,8 @@ export class Bard {
         this.io.foreground(2);
         await this.io.mswait(5000);
         this.player.seen_violet = true;
-        if (this.player.cha >= 16) {
+        const accepted = this.player.cha >= 16;
+        if (accepted) {
             await this.io.sln("He doesn't object!  He kisses you back! ");
             await this.io.sln("You become over excited and force yourself away!");
             await this.io.sln();
@@ -242,7 +254,7 @@ export class Bard {
                 this.player.hp = 1;
             }
         }
-        await this.io.more();
+        await this.io.more(flirtReply('seth', accepted));
     }
 
     private async _marriage(): Promise<void> {
@@ -260,7 +272,7 @@ export class Bard {
             await this.io.sln();
             await this.io.sln("Your world crumbles to the ground!");
             await this.io.sln();
-            await this.io.moreNoMail();
+            await this.io.moreNoMail(flirtReply('seth', false));
         } else if (this.player.cha < 20) {
             await this.io.sln();
             await this.io.sln();
@@ -273,7 +285,7 @@ export class Bard {
             await this.io.sln();
             await this.io.sln("You feel so stupid.");
             await this.io.sln();
-            await this.io.moreNoMail();
+            await this.io.moreNoMail(flirtReply('seth', false));
         } else if (this.player.cha < 50) {
             await this.io.sln();
             await this.io.sln();
@@ -285,7 +297,7 @@ export class Bard {
             await this.io.sln();
             await this.io.sln("Your heart hurts.");
             await this.io.sln();
-            await this.io.moreNoMail();
+            await this.io.moreNoMail(flirtReply('seth', false));
         } else if (this.player.cha < 80) {
             await this.io.sln();
             await this.io.sln();
@@ -297,7 +309,7 @@ export class Bard {
             await this.io.sln();
             await this.io.sln("Humiliation turns your face a deep scarlet.");
             await this.io.sln();
-            await this.io.moreNoMail();
+            await this.io.moreNoMail(flirtReply('seth', false));
         } else if (this.player.cha < 100) {
             await this.io.sln();
             await this.io.sln();
@@ -309,7 +321,7 @@ export class Bard {
             await this.io.sln();
             await this.io.sln("A fierce anger burns inside.");
             await this.io.sln();
-            await this.io.moreNoMail();
+            await this.io.moreNoMail(flirtReply('seth', false));
         } else if (this.player.cha < 120) {
             await this.io.sln();
             await this.io.sln();
@@ -321,7 +333,7 @@ export class Bard {
             await this.io.sln();
             await this.io.sln("You see tears in the eyes of many onlookers.");
             await this.io.sln();
-            await this.io.moreNoMail();
+            await this.io.moreNoMail(flirtReply('seth', false));
         } else {
             await this.io.sln();
             await this.io.sln();
@@ -332,12 +344,12 @@ export class Bard {
             await this.io.moreNoMail();
             await this.io.lln('"I do love you.  And if you\'ll have me, I will be the best husband I can be for you."', 1);
             await this.io.sln();
-            await this.io.moreNoMail();
+            await this.io.moreNoMail(flirtReply('seth', true));
             await this.io.lln("`2The bard then takes you in his arms and squeezes you tightly.");
             await this.io.sln();
                 await this.io.lln('The news of the wedding travels like wildfire - shortly, a vast assemblege of townspeople are sitting rather impatiently in the the great church found near the outskirts of town.');
             await this.io.sln();
-            await this.io.moreNoMail();
+            await this.io.moreNoMail(flirtReply('seth', true));
             await this.io.lln("`c`%** THE WEDDING **", 22);
             await this.io.sln();
             await this.state.getState(true);
@@ -359,12 +371,12 @@ export class Bard {
                 await this.io.sln();
                 await this.io.lln("`0You barely notice the ceremony taking place - your eyes and your husbands never leave each other.");
                 await this.io.sln();
-                await this.io.moreNoMail();
+                await this.io.moreNoMail(flirtReply('seth', true));
                 await this.io.sln("At the appropriate time, the bard kisses you deeply and long.");
                 await this.io.sln();
                 await this.io.lln("`%THE ENTIRE CHURCH ROARS ITS APPROVAL!");
                 await this.io.sln();
-                await this.io.moreNoMail();
+                await this.io.moreNoMail(flirtReply('seth', true));
                 await this.dailyMaint.tournamentCheck();
             } else {
                 this.state.putState();
@@ -379,7 +391,7 @@ export class Bard {
                 await this.io.lln('`0"I now pronounce you husband and wife... you may kiss the bride"');
                 await this.io.sln();
                 await this.io.lln("`0Seth Able has just married " + mop!.name + "!");
-                await this.io.moreNoMail();
+                await this.io.moreNoMail(flirtReply('seth', false));
                 await this.io.lln("`0You run away sobbing.");
             }
         }
@@ -492,6 +504,7 @@ export class Bard {
         let ch: string;
         let done: boolean = false;
         let op: LoadedPlayerRecord | null;
+        this.menuReply = undefined;
 
         await this.state.getState(false);
         await this._sethMenu();
@@ -508,7 +521,8 @@ export class Bard {
                 { key: 'A', label: 'Ask for Song' },
                 { key: 'F', label: 'Flirt' },
                 { key: 'R', label: 'Return' },
-            ]);
+            ], undefined, this.menuReply);
+            this.menuReply = undefined;
             switch (ch) {
                 case "?":
                     await this._sethMenu();
@@ -608,13 +622,14 @@ export class Bard {
                                                 "`2 was seen" +
                                                 "  `2attempting to seduce your husband!",
                                         );
-                                        await this.io.moreNoMail();
+                                        await this.io.moreNoMail(flirtReply('seth', true));
                                         await this.io.lln("`2You have caused the bard to falter!");
                                         await this.io.sln();
                                         await this.io.lln("`%YOU RECEIVE " + prettyInt(this.player.level * 100) + " EXPERIENCE!");
                                         this.player.exp += this.player.level * 100;
                                         await this.dailyMaint.tournamentCheck();
                                     } else {
+                                        this.menuReply = flirtReply('seth', false);
                                         await this.io.lln("`2Seth looks at you angrily.");
                                         await this.io.sln();
                                         await this.io.lln('`0"' + this.player.name + "`0..  You are an extremely silly wench.  My God woman, you would need at least " + prettyInt((op ? op.cha : 0) - this.player.cha) + ' more charm to be considered female!"');

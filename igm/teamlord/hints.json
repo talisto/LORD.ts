@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "title": "TeamLord",
+  "paragraph": "Found or join a team, share a team house and treasury, train a doorguard dragon and work together with other players. Some options need team membership.",
+  "prompts": {
+    "teamlord_healers": {
+      "paragraph": "The healers charge 5 gold per hit point times your level.",
+      "choices": [
+        { "key": "H", "label": "Heal as much as you can afford" },
+        { "key": "C", "label": "Choose an amount to heal" },
+        { "key": "R", "label": "Return" }
+      ]
+    },
+    "teamlord_heal_amount": {
+      "amount": {
+        "label": "Hit points to heal",
+        "placeholder": "Amount you can afford",
+        "help": "Each hit point costs 5 gold times your level."
+      }
+    },
+    "teamlord_bank": {
+      "paragraph": "Deposit gold for safekeeping or withdraw it to carry with you.",
+      "choices": [
+        { "key": "D", "label": "Deposit gold" },
+        { "key": "W", "label": "Withdraw gold" },
+        { "key": "R", "label": "Return" }
+      ]
+    },
+    "teamlord_deposit": {
+      "amount": {
+        "label": "Gold to deposit",
+        "placeholder": "1 deposits all",
+        "help": "Enter 1 to deposit all your gold on hand."
+      }
+    },
+    "teamlord_withdraw": {
+      "amount": {
+        "label": "Gold to withdraw",
+        "placeholder": "1 withdraws all",
+        "help": "Enter 1 to withdraw your whole bank balance."
+      }
+    },
+    "teamlord_treasury": {
+      "paragraph": "The team treasury holds shared gold for your team.",
+      "choices": [
+        { "key": "D", "label": "Deposit to treasury" },
+        { "key": "W", "label": "Withdraw from treasury" },
+        { "key": "R", "label": "Return" }
+      ]
+    },
+    "teamlord_treasury_deposit": {
+      "amount": {
+        "label": "Gold for the treasury",
+        "placeholder": "Amount",
+        "help": "Moves gold from your hand into the team treasury."
+      }
+    },
+    "teamlord_treasury_withdraw": {
+      "amount": {
+        "label": "Gold from the treasury",
+        "placeholder": "Amount",
+        "help": "Moves gold from the team treasury into your hand."
+      }
+    },
+    "teamlord_endurance_hours": {
+      "amount": {
+        "label": "Training hours",
+        "placeholder": "Hours, up to 7",
+        "help": "Each hour costs 20,000 gold and raises the dragon's endurance by 1."
+      }
+    },
+    "teamlord_strength_hours": {
+      "amount": {
+        "label": "Training hours",
+        "placeholder": "Hours, up to 9",
+        "help": "Each hour costs 25,000 gold and raises the dragon's strength by 1."
+      }
+    },
+    "teamlord_train": {
+      "paragraph": "Train your team's doorguard dragon or return.",
+      "choices": [
+        { "key": "T", "label": "Train the doorguard" },
+        { "key": "R", "label": "Return" }
+      ]
+    },
+    "teamlord_train_type": {
+      "paragraph": "Choose which doorguard stat to train.",
+      "choices": [
+        { "key": "E", "label": "Endurance" },
+        { "key": "S", "label": "Strength" }
+      ]
+    }
+  }
+}

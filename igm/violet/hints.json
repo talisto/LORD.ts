@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "title": "Violet's Cottage",
+  "paragraph": "Visit Violet and her family in the forest cottage once per day. Explore the rooms, meet the residents and see what trouble you can find.",
+  "prompts": {
+    "violet_enter_cottage": {
+      "paragraph": "An old woman warns you about her daughter and the rest of the household.",
+      "choices": [
+        { "key": "G", "label": "Go into the house" },
+        { "key": "L", "label": "Leave" }
+      ]
+    },
+    "violet_porch_approach": {
+      "paragraph": "You find Violet's cottage hidden in the forest. Approach boldly or decline.",
+      "choices": [
+        { "key": "S", "label": "Stride boldly to the porch" },
+        { "key": "D", "label": "Decline and return to town" }
+      ]
+    },
+    "violet_lemonade": {
+      "paragraph": "A glass of lemonade is offered on the porch.",
+      "choices": [
+        { "key": "A", "label": "Accept the lemonade" },
+        { "key": "D", "label": "Decline the drink" }
+      ]
+    },
+    "violet_cottage_floor": {
+      "paragraph": "Choose a room to explore or leave the cottage.",
+      "choices": [
+        { "key": "1", "label": "First Floor" },
+        { "key": "2", "label": "Second Floor" },
+        { "key": "K", "label": "Kitchen" },
+        { "key": "T", "label": "Basement" },
+        { "key": "D", "label": "The Den" },
+        { "key": "B", "label": "Bathroom" },
+        { "key": "L", "label": "Leave the cottage" }
+      ]
+    },
+    "violet_bathroom": {
+      "paragraph": "Someone is in the shower behind the curtain.",
+      "choices": [
+        { "key": "T", "label": "Take a dump anyway" },
+        { "key": "R", "label": "Rip off the curtains" },
+        { "key": "S", "label": "Speak softly" }
+      ]
+    },
+    "violet_den": {
+      "paragraph": "Two men are sitting in the den, and they notice you.",
+      "choices": [
+        { "key": "T", "label": "Talk with confidence" },
+        { "key": "D", "label": "Draw your sword" },
+        { "key": "R", "label": "Run away" }
+      ]
+    },
+    "violet_kitchen": {
+      "paragraph": "The cook is busy in the kitchen.",
+      "choices": [
+        { "key": "A", "label": "Ask for food" },
+        { "key": "S", "label": "Stare at the cook" },
+        { "key": "C", "label": "Compliment the cook" }
+      ]
+    },
+    "violet_lily": {
+      "paragraph": "Lily has your attention. Choose how to respond.",
+      "choices": [
+        { "key": "R", "label": "Return the compliment" },
+        { "key": "T", "label": "Ask for privacy" },
+        { "key": "S", "label": "Squirm away" },
+        { "key": "M", "label": "Make a move" }
+      ]
+    },
+    "violet_rosie": {
+      "paragraph": "Rosie wants to know what you intend.",
+      "choices": [
+        { "key": "S", "label": "Sit beside her" },
+        { "key": "T", "label": "Excuse yourself" },
+        { "key": "A", "label": "Ask what she wants" },
+        { "key": "R", "label": "Ravish her" }
+      ]
+    },
+    "violet_basement": {
+      "paragraph": "Someone waits in the basement.",
+      "choices": [
+        { "key": "A", "label": "Ask who she is" },
+        { "key": "T", "label": "Tell her who you are" },
+        { "key": "K", "label": "Kneel before her" }
+      ]
+    }
+  }
+}

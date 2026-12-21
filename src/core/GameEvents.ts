@@ -314,7 +314,18 @@ export interface TavernGamePromptView extends PromptViewBase {
     };
 }
 
+export interface FlirtPromptView extends PromptViewBase {
+    kind: 'flirt';
+    data: { character: 'violet' | 'seth'; accepted: boolean };
+}
+
+/** The outcome supplements the original dialogue on the next prompt. */
+export function flirtReply(character: FlirtPromptView['data']['character'], accepted: boolean): PromptViewInput {
+    return { kind: 'flirt', complete: false, data: { character, accepted } };
+}
+
 export type PromptView =
+    | FlirtPromptView
     | TavernGamePromptView
     | RecoveryPromptView
     | CharacterPromptView
@@ -326,6 +337,7 @@ export type PromptView =
     | BattlePromptView;
 
 export type PromptViewInput =
+    | Omit<FlirtPromptView, 'version' | 'serial' | 'source'>
     | Omit<TavernGamePromptView, 'version' | 'serial' | 'source'>
     | Omit<RecoveryPromptView, 'version' | 'serial' | 'source'>
     | Omit<CharacterPromptView, 'version' | 'serial' | 'source'>

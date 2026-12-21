@@ -224,6 +224,17 @@ describe('Town Menu (Game.town)', () => {
         // runUntilExit completing confirms the game eventually exited (after the second Q+Y)
     });
 
+    test('Q goodbye text is flushed before exit for the farewell screen', async () => {
+        harness = TestHarness.create();
+        harness.queueKeys('Q', 'Y');
+        const flush = jest.spyOn(harness.context.io, 'flush');
+        await harness.runUntilExit(() => harness.context.game.town.run());
+
+        expect(harness.outputContains('Quitting To The Fields')).toBe(true);
+        expect(harness.outputContains('You find a comfortable place to sleep under a small tree')).toBe(true);
+        expect(flush).toHaveBeenCalled();
+    });
+
     test('? shows menu', async () => {
         harness = TestHarness.create();
         harness.queueKeys('?', 'Q', 'Y');

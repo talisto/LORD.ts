@@ -9,6 +9,10 @@ originally created by Seth Able Robinson.
 
 ### Added
 
+- Optional flirt prompt metadata identifies the character and whether an advance was accepted.
+
+- Clean session endings flush output before the logout event. Optional logout reasons identify death, same-day lockout, staying at the inn and quitting to the fields without adding a keypress.
+
 - Optional tavern game prompts identify the challenge, phase, available gold and accepted wager.
 
 - Optional prompt metadata identifies the defeat report, fairy rescue stages and the first character report after revival.
@@ -23,6 +27,7 @@ originally created by Seth Able Robinson.
 - Healer full-heal events and Forest victory events now report applied rewards and costs after caps instead of nominal values
 - PvE battle and Mystical Skills prompts now send a `battle` prompt view with the enemy and player HP snapshots so the Web UI bars stay accurate after skills, healing and other interventions
 - Dragon encounters now emit defeat and victory combat events and identify the dragon in battle snapshots
+- Bundled player-facing IGMs now include optional `hints.json` manifests with module titles, intro paragraphs, clarified choice labels and amount-field help. Manifests cover Aragorn's Timer, Barak's House, Felicity's Temple, FreeWorld II, The Warrior's Graveyard, L.O.R.D. Cavern, Seth's Lotto, Olodrin's Orphanage, The Outhouse, Sandtiger's Bar, TeamLord and Violet's Cottage; maintenance-only IGMs remain unchanged and bundled manifests do not reference web-client asset paths.
 - Module visits now accept an optional `hints.json` manifest beside the module with a versioned title, portrait, paragraph, choice-label and amount-field hints; hints are validated and sent only to opted-in sessions, while Game text remains visible and unmodified modules behave exactly as before
 - Resuming a player who stayed at the Red Dragon Inn now emits the `red_dragon_inn` navigation before the resumed inn menu and the Town navigation after leaving, so Web UI clients no longer show a blank Town Square with inn commands
 - Non-interactive single-page `mail_received` events now include the visible mail text for modern clients. Interactive mail keeps its original prompts, and `SessionLogger` logs social events without message text
@@ -36,7 +41,8 @@ originally created by Seth Able Robinson.
 
 ### Fixed
 
-- Normal game exits now emit a system logout event so the Web UI returns to the login screen instead of presenting the closed socket as a dropped connection. Confirmations for player searches, romantic mail proposals and PvP attacks include their dynamic target text in modern mode.
+- Quitting from Town flushes the final `Quitting To The Fields...` goodbye text before throwing the normal exit, so Web UI clients showing the farewell screen receive the message alongside the exit illustration.
+- Normal game exits now emit a system logout event so the Web UI can close the game session cleanly instead of presenting the closed socket as a dropped connection. Confirmations for player searches, romantic mail proposals and PvP attacks include their dynamic target text in modern mode.
 - Bank transfers now re-open the bank menu with a transfer receipt or refusal line after any outcome, and Bank prompt views no longer print duplicate balance text above the ledger.
 - Leaving an in-process module from Other Places now emits Town navigation so the Town Square scene and menu restore correctly.
 - Blackjack wagers and romantic message line reads no longer prefill `edit` in modern mode because the client already restores the prompt default, preventing duplicated default text.
