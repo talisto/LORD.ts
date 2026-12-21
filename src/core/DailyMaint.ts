@@ -44,6 +44,7 @@ class DailyMaint {
     // ── Lazy-resolved dependencies ───────────────────────────────────────
 
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
+    get modern(): boolean { return this._uiMode.mode === 'modern'; }
     get dailyMaint(): DailyMaint { return this._dailyMaint.value; }
 
     get mail(): Mail { return this._mail.value; }
@@ -129,10 +130,12 @@ class DailyMaint {
         await this.io.sln();
         await this.io.sln('Now taking you back to the BBS..');
         await this.io.sln();
-        if (this.rip)
-            await this.io.lw('<CLICK>');
-        else
-            await this.io.lln('`2<`0MORE`2>');
+        if (!this.modern) {
+            if (this.rip)
+                await this.io.lw('<CLICK>');
+            else
+                await this.io.lln('`2<`0MORE`2>');
+        }
         this.io.emitPrompt('tournament_winner', [{ key: '\r', label: 'Continue' }]);
         await this.io.getkey();
         this.storage.setLatestHero(a[0].name);
@@ -520,10 +523,12 @@ class DailyMaint {
             this.io.foreground(10);
             await this.io.sln('Congratulations! You have won the tournament!');
             await this.io.sln();
-            if (this.rip)
-                await this.io.lw('<CLICK>');
-            else
-                await this.io.lln('`2<`0MORE`2>');
+            if (!this.modern) {
+                if (this.rip)
+                    await this.io.lw('<CLICK>');
+                else
+                    await this.io.lln('`2<`0MORE`2>');
+            }
             this.io.emitPrompt('tournament_won', [{ key: '\r', label: 'Continue' }]);
             await this.io.getkey();
             this.player.on_now = false;
@@ -538,10 +543,12 @@ class DailyMaint {
             this.io.foreground(10);
             await this.io.lln('You have completed the tournament, but ' + (wonByPlayer ? wonByPlayer.name : 'someone') + ' got there first.');
             await this.io.sln();
-            if (this.rip)
-                await this.io.lw('<CLICK>');
-            else
-                await this.io.lln('`2<`0MORE`2>');
+            if (!this.modern) {
+                if (this.rip)
+                    await this.io.lw('<CLICK>');
+                else
+                    await this.io.lln('`2<`0MORE`2>');
+            }
             this.io.emitPrompt('tournament_lost', [{ key: '\r', label: 'Continue' }]);
             await this.io.getkey();
             this.player.on_now = false;

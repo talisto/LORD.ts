@@ -215,13 +215,15 @@ class Forest {
         this.io.foreground(2);
         await this.io.lln('The small things encircle you.  A small wet female bangs your shin.  `0"How dare you spy on us, human!" `2you can\'t help but smile, the defiance in her silvery voice is truly a sight, you think to yourself.  Further contemplation is interrupted by another sharpfully painful prod.');
         await this.io.sln();
-        await this.io.lln("`2(`0A`2)sk for a blessing");
-        if (!this.player.has_fairy) {
-            await this.io.lln("`2(`0T`2)ry to catch one to show your friends");
+        if (!this.modern) {
+            await this.io.lln("`2(`0A`2)sk for a blessing");
+            if (!this.player.has_fairy) {
+                await this.io.lln("`2(`0T`2)ry to catch one to show your friends");
+            }
         }
         {
             const fairyOpts = [{ key: 'A', label: 'Ask for a blessing' }];
-            if (!this.player.has_fairy) fairyOpts.push({ key: 'T', label: 'Try to catch one' });
+            if (!this.player.has_fairy) fairyOpts.push({ key: 'T', label: 'Try to catch one to show your friends' });
             ich = await this.io.prompt(
                 "  `0Your choice? [`2A`0] : `%",
                 fairyOpts,
@@ -668,20 +670,27 @@ class Forest {
         if (!this.player.expert) {
             if (this.rip) await this.io.showRip("FOREST");
             else if (!this.modern) await this.io.showTxt("FOREST");
-            this.io.foreground(2);
-            await this.io.sln();
-            if (this.rip) {
+            if (!this.rip && !this.modern) {
+                this.io.foreground(2);
+                await this.io.sln();
+                await this.io.lln("`2(`0L`2)ook for something to kill       (`0H`2)ealer's Hut");
+                await this.io.lw("`2(`0R`2)eturn to town                 ", 2);
+                if (this.player.horse) {
+                    await this.io.lln("`2(`0T`2)ake Horse To DarkCloak Tavern");
+                } else {
+                    await this.io.sln();
+                }
+            } else if (this.rip) {
+                this.io.foreground(2);
+                await this.io.sln();
                 await this.io.lln("`2(`0L`2)ook for something to kill");
                 await this.io.lln("(`0H`2)ealer's Hut");
                 await this.io.lln("`2(`0R`2)eturn to town");
-            } else {
-                await this.io.lln("`2(`0L`2)ook for something to kill       (`0H`2)ealer's Hut");
-                await this.io.lw("`2(`0R`2)eturn to town                 ", 2);
-            }
-            if (this.player.horse) {
-                await this.io.lln("`2(`0T`2)ake Horse To DarkCloak Tavern");
-            } else {
-                await this.io.sln();
+                if (this.player.horse) {
+                    await this.io.lln("`2(`0T`2)ake Horse To DarkCloak Tavern");
+                } else {
+                    await this.io.sln();
+                }
             }
         }
     }
@@ -708,7 +717,7 @@ class Forest {
             { key: 'R', label: 'Return to Town' },
         ];
         if (this.player.horse) {
-            opts.push({ key: 'T', label: 'DarkCloak Tavern' });
+            opts.push({ key: 'T', label: 'Take Horse To DarkCloak Tavern' });
         }
         this.io.emitPrompt('forest_menu', opts);
     }
@@ -855,12 +864,14 @@ class Forest {
         await this.io.moreNoMail();
         let ch: string;
         do {
-            await this.io.lln("`c`2The Forest Floor");
-            await this.io.sln();
-            await this.io.lln("`2(`0H`2)op Like Crazy");
-            await this.io.lln("`2(`0A`2)pologize");
-            await this.io.sln();
-            await this.io.lw("`2Your command, greeny? : `%", 2);
+            if (!this.modern) {
+                await this.io.lln("`c`2The Forest Floor");
+                await this.io.sln();
+                await this.io.lln("`2(`0H`2)op Like Crazy");
+                await this.io.lln("`2(`0A`2)pologize");
+                await this.io.sln();
+                await this.io.lw("`2Your command, greeny? : `%", 2);
+            }
             this.io.emitPrompt('frog_menu', [
                 { key: 'H', label: 'Hop Like Crazy' },
                 { key: 'A', label: 'Apologize' },
@@ -869,7 +880,7 @@ class Forest {
             if (ch !== "A") {
                 ch = "H";
             }
-            await this.io.sln(ch, 0);
+            if (!this.modern) await this.io.sln(ch, 0);
             if (ch !== "A") {
                 this.io.foreground(2);
                 await this.io.sln("You hop around like a crazy frog.  What is this accomplishing, pray tell?");

@@ -300,10 +300,11 @@ export class KingArthurs {
 
     private async buyWeapon(): Promise<void> {
         const writeCatalogue = async (): Promise<void> => {
+            if (this.modern) return;
             this.io.sclrscr();
             if (!this.player.expert) {
                 this.io.sclrscr();
-                if (!this.rip && !this.modern) await this.io.showTxt("BUYWEP");
+                if (!this.rip) await this.io.showTxt("BUYWEP");
                 await this.displayWeapons();
             }
             await this.io.sln();

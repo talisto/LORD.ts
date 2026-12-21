@@ -32,6 +32,7 @@ class RescueThePrincess {
 
     get whichCastle(): number { return this._getWhichCastle(); }
     set whichCastle(v: number) { this._setWhichCastle(v); }
+    get modern(): boolean { return this.io.modern === true; }
 
     // ── Rescue scene ───────────────────────────────────────────────────
 
@@ -113,11 +114,13 @@ class RescueThePrincess {
             him = "him";
             lad = "lad";
         }
-        await this.io.lln("`2(`0S`2)ave " + him);
-        await this.io.lln("`2(`0I`2)gnore the " + lad);
+        if (!this.modern) {
+            await this.io.lln("`2(`0S`2)ave " + him);
+            await this.io.lln("`2(`0I`2)gnore the " + lad);
+        }
         ich = await this.io.prompt(
             "  `2Well? [`%S`2] `8: `%",
-            [{ key: 'S', label: 'Save' }, { key: 'I', label: 'Ignore' }],
+            [{ key: 'S', label: 'Save ' + him }, { key: 'I', label: 'Ignore the ' + lad }],
             'rescue_choice',
             { defaultKey: 'S', leadingBlank: true, trailingBlank: true }
         );
@@ -128,14 +131,16 @@ class RescueThePrincess {
             return;
         }
         await this.io.lln("`0You're quite a hero.  Unfortunately, the " + lad + " seems to have forgotten the return address.  You'll have to guess.");
-        await this.io.sln();
-        await this.io.lln("`2(`0C`2)astle Coldrake");
-        await this.io.lln("`2(`0F`2)ortress Liddux");
-        await this.io.lln("`2(`0G`2)annon Keep");
-        await this.io.lln("`2(`0P`2)enyon Manor");
-        await this.io.lln("`2(`0D`2)ema's Lair");
-        await this.io.sln();
-        await this.io.lw("Where do we go now? `8: `%", 2);
+        if (!this.modern) {
+            await this.io.sln();
+            await this.io.lln("`2(`0C`2)astle Coldrake");
+            await this.io.lln("`2(`0F`2)ortress Liddux");
+            await this.io.lln("`2(`0G`2)annon Keep");
+            await this.io.lln("`2(`0P`2)enyon Manor");
+            await this.io.lln("`2(`0D`2)ema's Lair");
+            await this.io.sln();
+            await this.io.lw("Where do we go now? `8: `%", 2);
+        }
         this.io.emitPrompt('castle_choice', [
             { key: 'C', label: 'Castle Coldrake' },
             { key: 'F', label: 'Fortress Liddux' },
@@ -148,7 +153,7 @@ class RescueThePrincess {
         } while ("CFGPD".indexOf(ich) === -1);
         // Map letter choice to castle index 1-5 (matches castles[] array offsets)
         const castle = "CFGPD".indexOf(ich) + 1;
-        await this.io.sln(ich, 0);
+        if (!this.modern) await this.io.sln(ich, 0);
         await this.io.sln();
         await this.io.lln("`2You set your jaw resolutely and journey to `%" + this.castles[castle].name + "`2.");
         await this.io.sln();

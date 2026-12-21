@@ -157,8 +157,12 @@ class Mail {
 
         await this.io.sln();
         this.io.foreground(10);
-        this.io.sw('Answer ' + (op.sex === 'M' ? 'him?' : 'her?'), 2);
-        await this.io.lw(' `2[`5Y`2] `0: ');
+        if (this.modern) {
+            await this.io.lln('Answer ' + (op.sex === 'M' ? 'him?' : 'her?'));
+        } else {
+            this.io.sw('Answer ' + (op.sex === 'M' ? 'him?' : 'her?'), 2);
+            await this.io.lw(' `2[`5Y`2] `0: ');
+        }
         this.io.emitPrompt('answer_mail_confirm', [
             { key: 'Y', label: 'Yes' },
             { key: 'N', label: 'No' },
@@ -167,7 +171,7 @@ class Mail {
         if (ch !== 'N') {
             ch = 'Y';
         }
-        await this.io.sln(ch, 0);
+        if (!this.modern) await this.io.sln(ch, 0);
         if (ch === 'N') {
             this.storage.clearQuoteBuffer(this.player.Record);
             return;
@@ -181,8 +185,12 @@ class Mail {
         await this.io.sln();
         await this.io.sln();
         this.io.foreground(10);
-        this.io.sw('Quote what ' + he + ' said? : ', 2);
-        await this.io.lw('`2[`5Y`2] `0: ');
+        if (this.modern) {
+            await this.io.lln('Quote what ' + he + ' said?');
+        } else {
+            this.io.sw('Quote what ' + he + ' said? : ', 2);
+            await this.io.lw('`2[`5Y`2] `0: ');
+        }
         this.io.emitPrompt('quote_confirm', [
             { key: 'Y', label: 'Yes' },
             { key: 'N', label: 'No' },
@@ -191,7 +199,7 @@ class Mail {
         if (ch !== 'N') {
             ch = 'Y';
         }
-        await this.io.sln(ch, 0);
+        if (!this.modern) await this.io.sln(ch, 0);
         await this.writeMail(to, ch === 'Y');
         this.storage.clearQuoteBuffer(this.player.Record);
     }
@@ -203,11 +211,13 @@ class Mail {
         const him = op.sex === 'M' ? 'him' : 'her';
         const he = this.player.sex === 'M' ? 'He' : 'She';
         await this.io.showLooks(op);
-        await this.io.lln('`2(`0P`2)ointedly ignore ' + him);
-        await this.io.lln('`2(`0S`2)mile hugely');
+        if (!this.modern) {
+            await this.io.lln('`2(`0P`2)ointedly ignore ' + him);
+            await this.io.lln('`2(`0S`2)mile hugely');
+        }
         const ch = await this.io.prompt(
             '  What do you do about it? `0[`2S`0]`2 : ',
-            [{ key: 'P', label: 'Pointedly ignore' }, { key: 'S', label: 'Smile hugely' }],
+            [{ key: 'P', label: 'Pointedly ignore ' + him }, { key: 'S', label: 'Smile hugely' }],
             'smile_mail_response',
             { defaultKey: 'S', leadingBlank: true, trailingBlank: true }
         );
@@ -242,11 +252,13 @@ class Mail {
         const him = op.sex === 'M' ? 'him' : 'her';
         const he = this.player.sex === 'M' ? 'He' : 'She';
         await this.io.showLooks(op);
-        await this.io.lln('`2(`0P`2)ointedly ignore ' + him);
-        await this.io.lln('`2(`0K`2)iss ' + him + ' soundly');
+        if (!this.modern) {
+            await this.io.lln('`2(`0P`2)ointedly ignore ' + him);
+            await this.io.lln('`2(`0K`2)iss ' + him + ' soundly');
+        }
         const ch = await this.io.prompt(
             '  What do you do about it? `0[`2K`0]`2 : ',
-            [{ key: 'P', label: 'Pointedly ignore' }, { key: 'K', label: 'Kiss soundly' }],
+            [{ key: 'P', label: 'Pointedly ignore ' + him }, { key: 'K', label: 'Kiss ' + him + ' soundly' }],
             'kiss_mail_response',
             { defaultKey: 'K', leadingBlank: true, trailingBlank: true }
         );
@@ -277,11 +289,13 @@ class Mail {
         const him = op.sex === 'M' ? 'him' : 'her';
         const he = this.player.sex === 'M' ? 'He' : 'She';
         await this.io.showLooks(op);
-        await this.io.lln('`2(`0P`2)ointedly ignore ' + him);
-        await this.io.lln('`2(`0G`2)o to dinner with ' + him);
+        if (!this.modern) {
+            await this.io.lln('`2(`0P`2)ointedly ignore ' + him);
+            await this.io.lln('`2(`0G`2)o to dinner with ' + him);
+        }
         const ch = await this.io.prompt(
             '  What do you do about it? `0[`2G`0]`2 : ',
-            [{ key: 'P', label: 'Pointedly ignore' }, { key: 'G', label: 'Go to dinner' }],
+            [{ key: 'P', label: 'Pointedly ignore ' + him }, { key: 'G', label: 'Go to dinner with ' + him }],
             'dinner_mail_response',
             { defaultKey: 'G', leadingBlank: true, trailingBlank: true }
         );
@@ -323,11 +337,13 @@ class Mail {
         const he = this.player.sex === 'M' ? 'He' : 'She';
         const ohe = op.sex === 'M' ? 'he' : 'she';
         await this.io.showLooks(op);
-        await this.io.lln('`2(`0P`2)ointedly tell ' + him + ' absolutely not!');
-        await this.io.lln('`2(`0S`2)leep with ' + him);
+        if (!this.modern) {
+            await this.io.lln('`2(`0P`2)ointedly tell ' + him + ' absolutely not!');
+            await this.io.lln('`2(`0S`2)leep with ' + him);
+        }
         const ch = await this.io.prompt(
             '  What do you do about it? `0[`2P`0]`2 : ',
-            [{ key: 'P', label: 'Pointedly tell not' }, { key: 'S', label: 'Sleep with' }],
+            [{ key: 'P', label: 'Pointedly tell ' + him + ' absolutely not!' }, { key: 'S', label: 'Sleep with ' + him }],
             'sleep_mail_response',
             { defaultKey: 'P', leadingBlank: true, trailingBlank: true }
         );
@@ -571,31 +587,33 @@ class Mail {
         await this.io.sln();
         await this.io.showLooks(op);
         await this.io.moreNoMail();
-        await this.io.lln("`2(`0N`2)ever mind.");
-        await this.io.lln("`2(`0F`2)latter " + upronoun);
-        await this.io.lln("`2(`0A`2)sk For A Kiss");
-        await this.io.lln("`2(`0B`2)uy " + upronoun + " Dinner");
-        if (!this.settings.clean_mode) {
-            await this.io.lln("`2(`0I`2)nvite " + upronoun + " To Your Room At The Inn");
+        if (!this.modern) {
+            await this.io.lln("`2(`0N`2)ever mind.");
+            await this.io.lln("`2(`0F`2)latter " + upronoun);
+            await this.io.lln("`2(`0A`2)sk For A Kiss");
+            await this.io.lln("`2(`0B`2)uy " + upronoun + " Dinner");
+            if (!this.settings.clean_mode) {
+                await this.io.lln("`2(`0I`2)nvite " + upronoun + " To Your Room At The Inn");
+            }
+            // Proposal requires charm > 99 (effectively max charm;
+            // rewards dedicated flirting investment)
+            if (this.player.cha > 99) {
+                await this.io.lln("`2(`0P`2)ropose To " + upronoun);
+            }
+            await this.io.sln();
+            await this.io.lw("`2Which way would you like to show your love? : ", 2);
         }
-        // Proposal requires charm > 99 (effectively max charm;
-        // rewards dedicated flirting investment)
-        if (this.player.cha > 99) {
-            await this.io.lln("`2(`0P`2)ropose To " + upronoun);
-        }
-        await this.io.sln();
-        await this.io.lw("`2Which way would you like to show your love? : ", 2);
         const flirtOpts = [
             { key: 'N', label: 'Never Mind' },
-            { key: 'F', label: 'Flatter' },
+            { key: 'F', label: 'Flatter ' + upronoun },
             { key: 'A', label: 'Ask For A Kiss' },
-            { key: 'B', label: 'Buy Dinner' },
+            { key: 'B', label: 'Buy ' + upronoun + ' Dinner' },
         ];
         if (!this.settings.clean_mode) {
-            flirtOpts.push({ key: 'I', label: 'Invite To Room' });
+            flirtOpts.push({ key: 'I', label: 'Invite ' + upronoun + ' To Your Room At The Inn' });
         }
         if (this.player.cha > 99) {
-            flirtOpts.push({ key: 'P', label: 'Propose' });
+            flirtOpts.push({ key: 'P', label: 'Propose To ' + upronoun });
         }
         this.io.emitPrompt('romantic_mail', flirtOpts);
         let ch = (await this.io.getkey()).toUpperCase();
@@ -608,7 +626,7 @@ class Mail {
         if (this.player.cha < 100 && ch === "P") {
             ch = "N";
         }
-        await this.io.sln(ch, 0);
+        if (!this.modern) await this.io.sln(ch, 0);
         await this.io.sln();
         switch (ch) {
             case "F":

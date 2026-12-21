@@ -196,8 +196,10 @@ class Town {
         const igmsec = new File(this.fileUtils.runtimeFilePath("igmsec.lrd"));
         let ch: string;
         do {
-            await this.io.sln();
-            await this.io.lw("`2What's your pleasure? [`0Q`2] (`0? for menu`2) : `%", 2);
+            if (!this.modern) {
+                await this.io.sln();
+                await this.io.lw("`2What's your pleasure? [`0Q`2] (`0? for menu`2) : `%", 2);
+            }
             const placeOpts = oplaces.map((place, idx) => ({ key: String(idx + 1), label: stripBacktickCodes(place.desc) || `Place ${idx + 1}` }));
             placeOpts.push({ key: 'Q', label: 'Quit' }, { key: '?', label: 'Menu' });
             this.io.emitPrompt('other_places', placeOpts, oplaces.length >= 10 ? 'string' : undefined);

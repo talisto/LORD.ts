@@ -40,6 +40,7 @@ class OnlineBattle {
     // ── Lazy-resolved dependencies ───────────────────────────────────────
 
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
+    get modern(): boolean { return this._uiMode.mode === 'modern'; }
     get lastrip(): string { return this._uiMode.lastScreen; }
 
     get mail(): Mail {
@@ -192,7 +193,7 @@ class OnlineBattle {
             // instead of spinning forever if the remote user stops responding.
             if (loops === 70) {
                 await this.io.sln();
-                await this.io.lln("`2(`0R`2)un Away");
+                if (!this.modern) await this.io.lln("`2(`0R`2)un Away");
                 await this.io.sln();
                 await this.io.lw("`2Continuing wait`0.", 2);
                 this.emitWaiting(op, true);
@@ -381,7 +382,7 @@ class OnlineBattle {
             }
             await this.io.lln("`2Your Hitpoints:`0 " + prettyInt(this.player.hp));
             await this.io.lln("`0" + op.name + "`2's Hitpoints:`0 " + prettyInt(op.hp));
-            if (!this.rip) {
+            if (!this.rip && !this.modern) {
                 await this.io.sln();
                 await this.io.lln("`2(`0A`2)ttack Your Enemy");
                 if (this.cantaunt) {
@@ -389,15 +390,17 @@ class OnlineBattle {
                 }
                 await this.io.lln("`2(`0R`2)un For Your Life");
             }
-            await this.io.sln();
-            await this.io.lw("`2Your Command ?  :`0 ", 2);
+            if (!this.rip && !this.modern) {
+                await this.io.sln();
+                await this.io.lw("`2Your Command ?  :`0 ", 2);
+            }
             this.io.emitPrompt('online_battle_menu', [
                 { key: 'A', label: 'Attack Your Enemy' },
-                { key: 'Y', label: 'Yell Something' },
+                { key: 'Y', label: 'Yell Something To Your Enemy' },
                 { key: 'R', label: 'Run For Your Life' },
             ], undefined, undefined, this.duelView('online_battle_menu', op, { canYell: this.cantaunt }));
             ch = (await this.io.getkey()).toUpperCase();
-            if (!this.rip) await this.io.sln(ch, 0);
+            if (!this.rip && !this.modern) await this.io.sln(ch, 0);
             if (!await this.obGetMessage(op)) {
                 switch (ch) {
                     case "A":
@@ -495,7 +498,11 @@ class OnlineBattle {
         this.player.put();
         await this.io.lln("`0" + oop.name + " `2has challenged you to an Online Duel!");
         await this.io.sln();
-        await this.io.lw("Do you accept? [`%N`2] : ", 2);
+        if (this.modern) {
+            await this.io.lln("Do you accept?", 2);
+        } else {
+            await this.io.lw("Do you accept? [`%N`2] : ", 2);
+        }
         this.io.emitPrompt('duel_accept', [
             { key: 'Y', label: 'Yes' },
             { key: 'N', label: 'No' },
@@ -504,7 +511,7 @@ class OnlineBattle {
         if (lwch !== "Y") {
             lwch = "N";
         }
-        await this.io.sln(lwch);
+        if (!this.modern) await this.io.sln(lwch);
         if (lwch === "N") {
             this.obSendResp(oop, "R");
             this.battleCoordinator.doneOnlineBattle();

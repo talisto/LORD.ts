@@ -222,7 +222,7 @@ export class Input {
             this.requireIo.flush();
         }
         const ch = (await this.getkey()).toUpperCase();
-        const echoEnabled = echo !== undefined ? echo : !(this.rip || this.modern);
+        const echoEnabled = !this.modern && (echo !== undefined ? echo : !this.rip);
         if (echoEnabled) {
             await this.requireIo.sln(ch, 0);
         }

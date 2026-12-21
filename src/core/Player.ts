@@ -142,6 +142,7 @@ class Player {
 
     // Dynamic access to properties populated after Player construction
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
+    get modern(): boolean { return this._uiMode.mode === 'modern'; }
 
     // ── Lazy-resolved dependencies ───────────────────────────────────────
 
@@ -284,6 +285,7 @@ class Player {
         if (dhTavern) {
             await this.io.lln("`2You concentrate deeply.");
         } else {
+            await this.io.sln();
             await this.io.lln("`%As you remember your childhood, you remember...");
             await this.io.sln();
             await this.io.lln("`0(`5K`0)illing A Lot Of Woodland Creatures");
@@ -292,15 +294,17 @@ class Player {
         }
 
         do {
-            await this.io.sln();
-            await this.io.lw("`2Pick one.  (`0K`2,`0D`2,`0L`2) : `%", 2);
+            if (!this.modern) {
+                await this.io.sln();
+                await this.io.lw("`2Pick one.  (`0K`2,`0D`2,`0L`2) : `%", 2);
+            }
             this.io.emitPrompt('class_selection', [
                 { key: 'K', label: 'Death Knight' },
                 { key: 'D', label: 'Mystical Skills' },
                 { key: 'L', label: 'Thieving Skills' },
             ]);
             ch = (await this.io.getkey()).toUpperCase();
-            await this.io.sln(ch, 0);
+            if (!this.modern) await this.io.sln(ch, 0);
             this.io.foreground(15);
             await this.io.sln();
             await this.io.sln();
@@ -442,8 +446,13 @@ class Player {
                 }
                 if (i === plen) {
                     if (await this.checkName(name)) {
-                        await this.io.sln();
-                        await this.io.lw("`0" + name + "`2? `2[`0Y`2] : `%", 2);
+                        if (this.modern) {
+                            await this.io.sln();
+                            await this.io.lln("`0" + name + "`2?");
+                        } else {
+                            await this.io.sln();
+                            await this.io.lw("`0" + name + "`2? `2[`0Y`2] : `%", 2);
+                        }
                         this.io.emitPrompt('name_confirm', [
                             { key: 'Y', label: 'Yes' },
                             { key: 'N', label: 'No' },
@@ -453,7 +462,7 @@ class Player {
                             ch = "Y";
                         }
                         this.io.foreground(15);
-                        await this.io.sln(ch, 0);
+                        if (!this.modern) await this.io.sln(ch, 0);
                         this.io.foreground(10);
                     }
                 }
@@ -586,10 +595,12 @@ class Player {
                 await this.io.sln(this.io.divider());
                 this.io.foreground(2);
                 await this.io.sln("You have never visited the realm before.  Do you want to join this place of Dragons, Knights, Magic, Friends & Foes and Good & Evil?");
-                await this.io.sln();
-                await this.io.lln("`2(`0Y`2)es.");
-                await this.io.lln("`2(`0N`2)o.");
-                await this.io.sln();
+                if (!this.modern) {
+                    await this.io.sln();
+                    await this.io.lln("`2(`0Y`2)es.");
+                    await this.io.lln("`2(`0N`2)o.");
+                    await this.io.sln();
+                }
                 this.io.foreground(10);
                 ch = await this.io.prompt(
                     "  `2Your choice?  `2[`0Y`2] : `%",

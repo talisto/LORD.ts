@@ -214,8 +214,10 @@ export class Output {
         const oa = this.session.attr.value;
 
         this.curlinenum = 1;
-        if (this.rip) await this.lw("<CLICK>");
-        else await this.lw("`2<`0MORE`2>", 2);
+        if (!this.modern) {
+            if (this.rip) await this.lw("<CLICK>");
+            else await this.lw("`2<`0MORE`2>", 2);
+        }
         this.requireIo.emitPrompt('more', [{ key: '\r', label: 'Continue' }], undefined, undefined, view);
         const moreKey = await this.requireIo.getkey();
         // If the player pressed an arrow key, only the leading ESC byte was
@@ -452,9 +454,11 @@ export class Output {
             return;
         }
 
-        const marker = () => this.rip ? this.lw("<CLICK>") : this.lw("`2<`0MORE`2>", 2);
-        if (view) await this.requireIo.withViewOutput(marker);
-        else await marker();
+        if (!this.modern) {
+            const marker = () => this.rip ? this.lw("<CLICK>") : this.lw("`2<`0MORE`2>", 2);
+            if (view) await this.requireIo.withViewOutput(marker);
+            else await marker();
+        }
         this.requireIo.emitPrompt('more', [{ key: '\r', label: 'Continue' }], undefined, undefined, view);
         await this.requireIo.getkey();
         if (!this.user.ansiSupported || this.settings.use_fancy_more === false) {
@@ -666,7 +670,7 @@ export class Output {
                 await this.mail.mailTo(on[i].Record, "`0  " + this.player.name + " `2has entered the realm.");
             }
         }
-        if (this.rip || this.modern) {
+        if (this.rip || (this.modern && !inhello)) {
             await this.sln();
             await this.moreNoMail();
         }
@@ -843,13 +847,13 @@ export class Output {
         this.foreground(2);
         await this.lln("Are you sure you want to announce something?  It will appear to EVERYONE in the daily happenings.");
         await this.sln();
-        await this.lw("Make Announcement? [`0Y`2] :`% ", 2);
+        if (!this.modern) await this.lw("Make Announcement? [`0Y`2] :`% ", 2);
         this.requireIo.emitPrompt('announce_confirm', [{ key: 'Y', label: 'Yes' }, { key: 'N', label: 'No' }]);
         ch = (await this.requireIo.getkey()).toUpperCase();
         if (ch !== "N") {
             ch = "Y";
         }
-        await this.sln(ch, 0);
+        if (!this.modern) await this.sln(ch, 0);
         if (ch === "N") {
             return;
         }

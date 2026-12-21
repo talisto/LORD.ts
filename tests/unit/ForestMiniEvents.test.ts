@@ -204,5 +204,10 @@ describe('Forest mini event classes', () => {
 
         expect(player.gem).toBe(1);
         expect(player.raiseClass).toHaveBeenCalled();
+        expect(io.commandPrompt).toHaveBeenCalledWith('thief_choice', [
+            { key: 'G', label: 'Give Them A Hard Earned Gem' },
+            { key: 'S', label: 'Spit In Their Faces' },
+            { key: 'M', label: 'Mumble Apologies And Run' },
+        ], true);
     });
 });

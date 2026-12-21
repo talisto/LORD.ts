@@ -19,6 +19,7 @@ class MysticalLevel {
     ) {}
 
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
+    get modern(): boolean { return this._uiMode.mode === 'modern'; }
 
     // ── Mystical encounter ─────────────────────────────────────────────
 
@@ -32,7 +33,7 @@ class MysticalLevel {
         this.io.foreground(2);
         await this.io.sln("While trekking through the forest, you come upon a small hut.");
         await this.io.sln();
-        if (!this.rip) {
+        if (!this.rip && !this.modern) {
             await this.io.lln("`2(`0K`2)nock On The Door");
             await this.io.lln("(`0B`2)ang On The Door");
             await this.io.lln("(`0L`2)eave It Be");
@@ -46,7 +47,7 @@ class MysticalLevel {
         if ("LB".indexOf(ich) === -1) {
             ich = "K";
         }
-        await this.io.sln(ich, 0);
+        if (!this.modern) await this.io.sln(ich, 0);
         if (ich === "L") {
             await this.io.sln("You walk away.  Who needs magical instruction anyway!");
             await this.io.sln();

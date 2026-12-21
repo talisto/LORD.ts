@@ -589,7 +589,11 @@ export class Bard {
                             } else {
                                 await this.io.lln("`2You are about to give Seth your best, when he turns away.  You see a shiny new `0ring `2on his hand. ");
                                 await this.io.sln();
-                                await this.io.lw("Attempt to seduce him anyway? `![`0N`!] : ", 2);
+                                if (this.modern) {
+                                    await this.io.lln("Attempt to seduce him anyway?");
+                                } else {
+                                    await this.io.lw("Attempt to seduce him anyway? `![`0N`!] : ", 2);
+                                }
                                 this.io.emitPrompt('seduce_confirm', [
                                     { key: 'Y', label: 'Yes' },
                                     { key: 'N', label: 'No' },
@@ -598,7 +602,7 @@ export class Bard {
                                 if (ch !== "Y") {
                                     ch = "N";
                                 }
-                                await this.io.sln(ch, 0);
+                                if (!this.modern) await this.io.sln(ch, 0);
                                 await this.io.sln();
                                 if (ch === "Y") {
                                     await this.io.sln("You rub your body against the man in the most disarming way you can.");

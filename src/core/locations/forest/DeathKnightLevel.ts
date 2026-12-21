@@ -19,6 +19,7 @@ class DeathKnightLevel {
     ) {}
 
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
+    get modern(): boolean { return this._uiMode.mode === 'modern'; }
 
     // ── Death Knight encounter ────────────────────────────────────────
 
@@ -65,7 +66,7 @@ class DeathKnightLevel {
         await this.io.sln("You are shown a man kneeling over a stained chopping block.");
         await this.io.sln();
         await this.io.lln('`0"This man is accused of a crime.  Is he innocent or guilty?"');
-        if (!this.rip) {
+        if (!this.rip && !this.modern) {
             await this.io.sln();
             await this.io.lln("`2(`01`2) Decapitate Him");
             await this.io.lln("(`02`2) Release Him");
@@ -78,7 +79,7 @@ class DeathKnightLevel {
         if (ich !== "2") {
             ich = "1";
         }
-        await this.io.sln(ich, 0);
+        if (!this.modern) await this.io.sln(ich, 0);
         await this.io.sln();
         const guilty = !!(random(2) === 1);
         await this.io.sln();

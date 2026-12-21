@@ -88,6 +88,11 @@ describe('Large forest event classes', () => {
 
         expect(player.done_tower).toBe(true);
         expect(player.exp).toBeGreaterThan(10);
+        const choice = (io.prompt as jest.Mock).mock.calls.find(call => call[2] === 'rescue_choice');
+        expect(choice?.[1]).toEqual([
+            { key: 'S', label: 'Save her' },
+            { key: 'I', label: 'Ignore the girl' },
+        ]);
         expect(player.gem).toBe(6);
     });
 
@@ -113,6 +118,15 @@ describe('Large forest event classes', () => {
 
         await event.run();
 
+        const oliviaPrompts = (io.emitPrompt as jest.Mock).mock.calls.filter(([id]) => id === 'olivia_choice');
+        expect(oliviaPrompts[0][1]).toEqual([
+            { key: 'I', label: 'Investigate further' },
+            { key: 'G', label: 'Get smart and leave it alone' },
+        ]);
+        expect(oliviaPrompts[1][1]).toEqual([
+            { key: 'A', label: 'Ask the head who she is' },
+            { key: 'B', label: 'Boot her a distance' },
+        ]);
         expect(player.olivia).toBe(true);
         expect(io.showTxt).toHaveBeenCalledWith('OLIVIA');
     });

@@ -186,8 +186,10 @@ export class Blackjack {
         let wi: number;
 
         this.io.gotoxy(4, 19);
-        if (this.rip) await this.io.lw("<CLICK>");
-        else await this.io.lw("`2<`0MORE`2>");
+        if (!this.modern) {
+            if (this.rip) await this.io.lw("<CLICK>");
+            else await this.io.lw("`2<`0MORE`2>");
+        }
         this.io.emitPrompt('wizmore', [{ key: '\r', label: 'Continue' }], undefined, undefined, this.view('wizmore'));
         await this.io.getkey();
         for (wi = 0; wi < 6; wi += 1) {
@@ -294,7 +296,7 @@ export class Blackjack {
         this.io.gotoxy(1, 13);
         this.io.sw("split?");
         this.io.gotoxy(67, 11);
-        await this.io.lw("`2(`0Y`2)es (`0N`2)o. ");
+        if (!this.modern) await this.io.lw("`2(`0Y`2)es (`0N`2)o. ");
         this.io.emitPrompt('split_confirm', [
             { key: 'Y', label: 'Yes' },
             { key: 'N', label: 'No' },
@@ -350,7 +352,7 @@ export class Blackjack {
             this.io.gotoxy(1, 13);
             this.io.sw("double down?");
             this.io.gotoxy(67, 11);
-            await this.io.lw("`2(`0Y`2)es (`0N`2)o. ");
+            if (!this.modern) await this.io.lw("`2(`0Y`2)es (`0N`2)o. ");
             this.io.emitPrompt('double_down_confirm', [
                 { key: 'Y', label: 'Yes' },
                 { key: 'N', label: 'No' },
@@ -456,10 +458,12 @@ export class Blackjack {
                 this.io.gotoxy(1, 15);
                 this.io.sw("Hand" + (hand + 1));
             }
-            this.io.gotoxy(67, 11);
-            await this.io.lw("`2(`0H`2)it");
-            this.io.gotoxy(67, 12);
-            await this.io.lw("`2(`0S`2)tay");
+            if (!this.modern) {
+                this.io.gotoxy(67, 11);
+                await this.io.lw("`2(`0H`2)it");
+                this.io.gotoxy(67, 12);
+                await this.io.lw("`2(`0S`2)tay");
+            }
             this.activeHand = hand;
             this.io.emitPrompt('hit_stay', [
                 { key: 'H', label: 'Hit' },
@@ -958,8 +962,10 @@ export class Blackjack {
             this.io.gotoxy(1, 11);
             this.io.foreground(10);
             this.io.sw("Play again?");
-            this.io.gotoxy(67, 11);
-            await this.io.lw("`2(`0Y`2)es (`0N`2)o. ");
+            if (!this.modern) {
+                this.io.gotoxy(67, 11);
+                await this.io.lw("`2(`0Y`2)es (`0N`2)o. ");
+            }
             this.io.emitPrompt('play_again', [
                 { key: 'Y', label: 'Yes' },
                 { key: 'N', label: 'No' },
@@ -1001,8 +1007,10 @@ export class Blackjack {
             await this.io.sln();
             await this.io.lln('`2"`0How about a game, friend?`2"');
             await this.io.sln();
-            await this.io.lln("`2(`0G`2)ive the game a chance");
-            await this.io.lln("(`0T`2)ell the Dwarf to screw off");
+            if (!this.modern) {
+                await this.io.lln("`2(`0G`2)ive the game a chance");
+                await this.io.lln("(`0T`2)ell the Dwarf to screw off");
+            }
             do {
                 ch = await this.io.commandPrompt('blackjack_menu', [
                     { key: 'G', label: 'Give the game a chance' },

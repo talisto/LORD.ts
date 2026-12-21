@@ -48,9 +48,9 @@ class AttackDragon {
                     { key: 'R', label: 'Run' },
                     { key: '?', label: 'Menu' },
                 ], false);
-                this.io.sw(ch);
+                if (!this.modern) this.io.sw(ch);
             } while ("?AR".indexOf(ch) === -1);
-            if (!this.rip) await this.io.sln(ch, 0);
+            if (!this.rip && !this.modern) await this.io.sln(ch, 0);
             switch (ch) {
                 case "?":
                     await dragonScreen();

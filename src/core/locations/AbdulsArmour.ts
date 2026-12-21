@@ -144,9 +144,10 @@ export class AbdulsArmour {
         let isBuyback: boolean;
 
         const writeCatalogue = async (): Promise<void> => {
+            if (this.modern) return;
             if (!this.player.expert) {
                 this.io.sclrscr();
-                if (!this.rip && !this.modern) await this.io.showTxt("BUYARM");
+                if (!this.rip) await this.io.showTxt("BUYARM");
                 this.io.background(0);
                 await this.displayArmour();
             }

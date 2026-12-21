@@ -499,7 +499,7 @@ export class RedDragonInn {
         this.io.foreground(5);
         await this.io.lln('"You have `%Gems`5, eh?  I\'ll give ya a pint of magic elixir for two."');
         this.io.foreground(2);
-        await this.io.lw('Buy how many elixirs?  [`0' + prettyInt(this.player.gem / 2) + '`2] : ', 2);
+        if (!this.modern) await this.io.lw('Buy how many elixirs?  [`0' + prettyInt(this.player.gem / 2) + '`2] : ', 2);
         this.io.foreground(15);
         this.io.flush();
         const gemDefault = parseInt(String(this.player.gem / 2), 10).toString();
@@ -551,16 +551,18 @@ export class RedDragonInn {
             desc = 'keg \'o brew';
         }
         this.io.foreground(2);
-        if (!this.rip && !this.modern) {
+        if (!this.rip) {
             await this.io.sln('The bartender retrieves a ' + desc + ' from the back room.');
             await this.io.sln('Before you drink it, what do you wish for?');
         } else {
             await this.io.sln('The bartender retrieves a steaming tankard. ');
         }
         await this.io.sln();
-        await this.io.lln('`2(`0H`2)it Points');
-        await this.io.lln('`2(`%S`2)trength');
-        await this.io.lln('`2(`#V`2)itality');
+        if (!this.modern) {
+            await this.io.lln('`2(`0H`2)it Points');
+            await this.io.lln('`2(`%S`2)trength');
+            await this.io.lln('`2(`#V`2)itality');
+        }
         ch = await this.io.commandPrompt('brew_menu', [
             { key: 'H', label: 'Hit Points' },
             { key: 'S', label: 'Strength' },
@@ -569,7 +571,7 @@ export class RedDragonInn {
         if ('HSV'.indexOf(ch) === -1) {
             ch = 'V';
         }
-        await this.io.sln(ch, 0);
+        if (!this.modern) await this.io.sln(ch, 0);
         this.io.foreground(15);
         await this.io.sln();
         switch (ch) {
@@ -604,7 +606,7 @@ export class RedDragonInn {
         await this.io.sln('"Ya wanna change your name, eh?  Yeah..');
         await this.io.lln("" + this.player.name + " `5the " + classNames[this.player.clss] + " does sound kinda funny..");
         this.io.sw("it would cost ya " + prettyInt(this.player.level * 500) + ' gold... Deal?"', 2);
-        await this.io.lw("`2Change your name?  [`0N`2] : ", 2);
+        if (!this.modern) await this.io.lw("`2Change your name?  [`0N`2] : ", 2);
         this.io.emitPrompt('name_change_confirm', [
             { key: 'Y', label: 'Yes' },
             { key: 'N', label: 'No' },
@@ -613,7 +615,7 @@ export class RedDragonInn {
         if (ch !== "Y") {
             ch = "N";
         }
-        await this.io.sln(ch, 0);
+        if (!this.modern) await this.io.sln(ch, 0);
         if (ch !== "Y") {
             this.io.foreground(5);
             await this.io.sln('"Fine.. Keep your stupid name.. See if I care.."');
@@ -655,7 +657,11 @@ export class RedDragonInn {
                 await this.io.sln("You think yer pretty damn smart, don't ya.  Ha!");
                 await this.io.sln();
             } else if (await this._isUniqueName(tmp) && await this.player.checkName(tmp)) {
-                await this.io.lw('`5"' + nname + "`5?  That's kinda flaky, you sure?\"  `2[`0Y`2] : `%", 2);
+                if (this.modern) {
+                    await this.io.lln('`5"' + nname + "`5?  That's kinda flaky, you sure?\"", 2);
+                } else {
+                    await this.io.lw('`5"' + nname + "`5?  That's kinda flaky, you sure?\"  `2[`0Y`2] : `%", 2);
+                }
                 this.io.emitPrompt('new_name_confirm', [
                     { key: 'Y', label: 'Yes' },
                     { key: 'N', label: 'No' },
@@ -664,7 +670,7 @@ export class RedDragonInn {
                 if (ch !== "N") {
                     ch = "Y";
                 }
-                await this.io.sln(ch, 0);
+                if (!this.modern) await this.io.sln(ch, 0);
                 if (ch === "Y") {
                     break;
                 }

@@ -407,9 +407,9 @@ class Battle {
         if (this.player.fairy_lore !== undefined && this.player.fairy_lore) {
             promptOpts.push({ key: 'H', label: 'Heal' });
         }
-        if (this.player.levelw > 0) promptOpts.push({ key: 'D', label: 'Death Knight Attack' });
-        if (this.player.levelm > 0) promptOpts.push({ key: 'M', label: 'Mystical Skills' });
-        if (this.player.levelt > 0) promptOpts.push({ key: 'T', label: 'Thieving Skills' });
+        if (this.player.levelw > 0) promptOpts.push({ key: 'D', label: 'Death Knight Attack (' + this.player.levelw + ' left)' });
+        if (this.player.levelm > 0) promptOpts.push({ key: 'M', label: 'Mystical Skills (' + this.player.levelm + ' left)' });
+        if (this.player.levelt > 0) promptOpts.push({ key: 'T', label: 'Thieving Skills (' + this.player.levelt + ' left)' });
         this.io.emitPrompt('battle', promptOpts, undefined, undefined, this.battleView('battle', op));
     }
 
@@ -754,45 +754,52 @@ class Battle {
         // Each mystical skill requires BOTH enough remaining uses (levelm)
         // AND enough permanent skill points (skillm) to unlock. The number
         // in parentheses is the use-point cost per cast.
-        await this.io.lln("`5(`#P`5)inch Real Hard                 `5(`%1`5)");
+        if (!this.modern) {
+            await this.io.lln("`5(`#P`5)inch Real Hard                 `5(`%1`5)");
+        }
         valid = "P";
         if (this.player.levelm > 3 && this.player.skillm > 3) {
-            await this.io.lln("`5(`#D`5)isappear                       `5(`%4`5)");
+            if (!this.modern) await this.io.lln("`5(`#D`5)isappear                       `5(`%4`5)");
             valid += "D";
         }
         if (this.player.levelm > 7 && this.player.skillm > 7) {
-            await this.io.lln("`5(`#H`5)eat Wave                       `5(`%8`5)");
+            if (!this.modern) await this.io.lln("`5(`#H`5)eat Wave                       `5(`%8`5)");
             valid += "H";
         }
         if (this.player.levelm > 11 && this.player.skillm > 11) {
-            await this.io.lln("`5(`#L`5)ight Shield                    `5(`%12`5)");
+            if (!this.modern) await this.io.lln("`5(`#L`5)ight Shield                    `5(`%12`5)");
             valid += "L";
         }
         if (this.player.levelm > 15 && this.player.skillm > 15) {
-            await this.io.lln("`5(`#S`5)hatter                         `5(`%16`5)");
+            if (!this.modern) await this.io.lln("`5(`#S`5)hatter                         `5(`%16`5)");
             valid += "S";
         }
         if (this.player.levelm > 19 && this.player.skillm > 19) {
-            await this.io.lln("`5(`#M`5)ind Heal                       `5(`%20`5)");
+            if (!this.modern) await this.io.lln("`5(`#M`5)ind Heal                       `5(`%20`5)");
             valid += "M";
         }
         await this.io.sln();
 
-        await this.io.lw("`5You Have `%" + this.player.levelm + "`5 Use Points.  Choose.  [`#Nothing`5] : ", 2);
-        // Build dynamic mystical skills options
-        const skillOpts = [{ key: 'P', label: 'Pinch Real Hard' }];
-        if (valid.indexOf('D') !== -1) skillOpts.push({ key: 'D', label: 'Disappear' });
-        if (valid.indexOf('H') !== -1) skillOpts.push({ key: 'H', label: 'Heat Wave' });
-        if (valid.indexOf('L') !== -1) skillOpts.push({ key: 'L', label: 'Light Shield' });
-        if (valid.indexOf('S') !== -1) skillOpts.push({ key: 'S', label: 'Shatter' });
-        if (valid.indexOf('M') !== -1) skillOpts.push({ key: 'M', label: 'Mind Heal' });
+        if (this.modern) {
+            await this.io.lln("`5You Have `%" + this.player.levelm + "`5 Use Points.");
+        } else {
+            await this.io.lw("`5You Have `%" + this.player.levelm + "`5 Use Points.  Choose.  [`#Nothing`5] : ", 2);
+        }
+        // Build dynamic mystical skills options. Costs stay in the option
+        // labels because modern mode omits the legacy cost menu.
+        const skillOpts = [{ key: 'P', label: 'Pinch Real Hard (1 use point)' }];
+        if (valid.indexOf('D') !== -1) skillOpts.push({ key: 'D', label: 'Disappear (4 use points)' });
+        if (valid.indexOf('H') !== -1) skillOpts.push({ key: 'H', label: 'Heat Wave (8 use points)' });
+        if (valid.indexOf('L') !== -1) skillOpts.push({ key: 'L', label: 'Light Shield (12 use points)' });
+        if (valid.indexOf('S') !== -1) skillOpts.push({ key: 'S', label: 'Shatter (16 use points)' });
+        if (valid.indexOf('M') !== -1) skillOpts.push({ key: 'M', label: 'Mind Heal (20 use points)' });
         skillOpts.push({ key: '\r', label: 'Nothing' });
         this.io.emitPrompt('mystical_skills', skillOpts, undefined, undefined, this.battleView('mystical_skills', op));
         ch = (await this.io.getkey()).toUpperCase();
         if (valid.indexOf(ch) === -1) {
             ch = "Nothing";
         }
-        if (!this.rip) await this.io.sln(ch, 0);
+        if (!this.rip && !this.modern) await this.io.sln(ch, 0);
         // Restore fight screen using the screen that was active BEFORE MSKILL.
         // prevRipScreen is "FORFIGHT" on the first skill use, "FORUP" on
         // subsequent uses, or another screen if called from a different context.
@@ -1061,12 +1068,14 @@ class Battle {
                 return "";
             }
             ret = '`0"' + ret + '"`2 ';
-            await this.io.sln();
-            await this.io.lln("`2(`0H`2)appy");
-            await this.io.lln("`2(`0S`2)ad");
-            await this.io.lln("`2(`0M`2)oaning");
-            await this.io.lln("`2(`0C`2)ursing");
-            await this.io.lln("`2(`0E`2)ffing Mad");
+            if (!this.modern) {
+                await this.io.sln();
+                await this.io.lln("`2(`0H`2)appy");
+                await this.io.lln("`2(`0S`2)ad");
+                await this.io.lln("`2(`0M`2)oaning");
+                await this.io.lln("`2(`0C`2)ursing");
+                await this.io.lln("`2(`0E`2)ffing Mad");
+            }
             ch = await this.io.prompt(
                 "  Your emotional state? `2[`0H`2] : `%",
                 [
@@ -1382,7 +1391,7 @@ class Battle {
                         if (ch !== "Y") {
                             ch = "N";
                         }
-                        await this.io.sln(ch, 0);
+                        if (!this.modern) await this.io.sln(ch, 0);
                         if (ch === "Y") {
                             wep = this.equipment.getWeapon(op.weapon_num);
                             op.str -= wep.num;
@@ -1788,7 +1797,7 @@ class Battle {
             else if (!this.modern) await this.io.showTxt("WAR");
         }
         for (;;) {
-            if (!this.rip) {
+            if (!this.rip && !this.modern) {
                 await this.io.sln();
                 this.io.foreground(5);
                 await this.io.sln("Slaughter Other Players");

@@ -193,7 +193,7 @@ class Game {
         const menuIndent = this.rip ? 25 : Math.max(0, Math.floor((this.io.cols - 31) / 2));
 
         do {
-            if (!this.rip) {
+            if (!this.rip && !this.modern) {
                 await this.io.sln();
                 await this.io.lln("`2(`0E`2)nter the realm of the Dragon", menuIndent);
                 await this.io.lln("`2(`0I`2)nstructions", menuIndent);
@@ -201,8 +201,10 @@ class Game {
                 await this.io.lln("`2(`0Q`2)uit back to BBS", menuIndent);
             }
             do {
-                await this.io.sln();
-                await this.io.lw("`2Your choice, warrior? [`0E`2]: `%", menuIndent);
+                if (!this.modern) {
+                    await this.io.sln();
+                    await this.io.lw("`2Your choice, warrior? [`0E`2]: `%", menuIndent);
+                }
                 this.io.emitPrompt('intro_menu', [
                     { key: 'E', label: 'Enter the Realm' },
                     { key: 'I', label: 'Instructions' },
@@ -218,7 +220,7 @@ class Game {
                     await this.io.lln("`>`2Try entering a valid option, it might actually do something.");
                 }
             } while ("SE\rILQ1234567890".indexOf(ch) === -1);
-            await this.io.sln(ch, 0);
+            if (!this.modern) await this.io.sln(ch, 0);
             switch (ch) {
                 case "1":
                     await this.io.showTxt("INTRO1");

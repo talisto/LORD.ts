@@ -333,11 +333,13 @@ export class Marriage {
         await this.io.sln();
         const good = goodMood[random(goodMood.length)];
         const bad = badMood[random(badMood.length)];
-        await this.io.lln('`2(`01`2) `%'+good);
-        await this.io.lln('`2(`02`2) `%'+bad);
+        if (!this.modern) {
+            await this.io.lln('`2(`01`2) `%'+good);
+            await this.io.lln('`2(`02`2) `%'+bad);
+        }
         const ch = await this.io.prompt(
             '  `0Choose.  [`21`0] :`%',
-            [{ key: '1', label: 'Good mood' }, { key: '2', label: 'Bad mood' }],
+            [{ key: '1', label: good }, { key: '2', label: bad }],
             'mood_choice',
             { defaultKey: '1', leadingBlank: false }
         );
@@ -447,11 +449,13 @@ export class Marriage {
         const she = this.player.sex === 'M' ? 'He' : 'She';
         const her = this.player.sex === 'M' ? 'Her' : 'His';
 
-        await this.io.lln('`2(`0S`2)ay YES!');
-        await this.io.lln('`2(`0T`2)urn '+him+' down!');
+        if (!this.modern) {
+            await this.io.lln('`2(`0S`2)ay YES!');
+            await this.io.lln('`2(`0T`2)urn '+him+' down!');
+        }
         const ch = await this.io.prompt(
             '  What do you do about it? `0[`2T`0]`2 : ',
-            [{ key: 'S', label: 'Say YES!' }, { key: 'T', label: 'Turn down' }],
+            [{ key: 'S', label: 'Say YES!' }, { key: 'T', label: 'Turn ' + him + ' down!' }],
             'marriage_response',
             { defaultKey: 'T', leadingBlank: true, trailingBlank: true }
         );

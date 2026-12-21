@@ -41,12 +41,12 @@ class DarkhorseTavern {
         if (this.rip) await this.io.showRip("CLOAK");
         else if (!this.modern) await this.io.showTxt("CLOAK");
         do {
-            if (!this.rip) {
+            if (!this.rip && !this.modern) {
                 await this.io.sln();
                 await this.io.lln("`0DarkCloak Tavern `2(C,E,T,Y,D,G,W,R) (? for menu)");
+                await this.io.sln();
+                await this.io.lw("`2Your command? : ", 2);
             }
-            await this.io.sln();
-            await this.io.lw("`2Your command? : ", 2);
             this.io.emitPrompt('darkcloak_menu', [
                 { key: 'C', label: 'Converse' },
                 { key: 'E', label: 'Examine etchings' },
@@ -61,7 +61,7 @@ class DarkhorseTavern {
             if ("\rQ".indexOf(dch) !== -1) {
                 dch = "R";
             }
-            if (!this.rip) await this.io.sln(dch);
+            if (!this.rip && !this.modern) await this.io.sln(dch);
             switch (dch) {
                 case "D":
                     await this.log.showLog();
@@ -478,7 +478,7 @@ class DarkhorseTavern {
         await cmenu();
 
         do {
-            await this.io.lw(" `2 Your command? (`0? `2for menu)  [`0R`2] : ");
+            if (!this.modern) await this.io.lw(" `2 Your command? (`0? `2for menu)  [`0R`2] : ");
             this.io.emitPrompt('chance_menu', [
                 { key: 'T', label: 'Talk About Colors' },
                 { key: 'P', label: 'Practice Colors' },
@@ -490,7 +490,7 @@ class DarkhorseTavern {
             if (ich === "\r") {
                 ich = "R";
             }
-            await this.io.sln(ich, 0);
+            if (!this.modern) await this.io.sln(ich, 0);
             await this.io.sln();
             if (ich === "L") {
                 if (this.rip) await this.io.showRip("W1");
@@ -535,7 +535,11 @@ class DarkhorseTavern {
                         await this.io.lln("`2Not having two `%Gems`2, you decline.");
                         await this.io.sln();
                     } else {
-                        await this.io.lw("`2Pay Chance two `%Gems`2 for the info? [`0Pay 'Em`2] : ", 2);
+                        if (this.modern) {
+                            await this.io.lln("`2Pay Chance two `%Gems`2 for the info?");
+                        } else {
+                            await this.io.lw("`2Pay Chance two `%Gems`2 for the info? [`0Pay 'Em`2] : ", 2);
+                        }
                         this.io.emitPrompt('pay_gems_confirm', [
                             { key: 'Y', label: 'Pay' },
                             { key: 'N', label: 'No' },
@@ -545,7 +549,7 @@ class DarkhorseTavern {
                         if (ich !== "N") {
                             ich = "Y";
                         }
-                        await this.io.sln(ich, 0);
+                        if (!this.modern) await this.io.sln(ich, 0);
                         await this.io.sln();
                         if (ich !== "Y") {
                             await this.io.lln('`0"No problem!  I know how it is these days."');
@@ -620,7 +624,7 @@ class DarkhorseTavern {
         else await this.io.showTxt("OLDMAN");
         do {
             await this.io.sln();
-            await this.io.lw(" `2 Your command? (`0? `2for menu)  [`0R`2] : ");
+            if (!this.modern) await this.io.lw(" `2 Your command? (`0? `2for menu)  [`0R`2] : ");
             this.io.emitPrompt('oldman_menu', [
                 { key: 'V', label: 'View a description' },
                 { key: 'E', label: 'Edit your description' },
@@ -631,7 +635,7 @@ class DarkhorseTavern {
             if ("V?E".indexOf(ich) === -1) {
                 ich = "R";
             }
-            await this.io.sln(ich, 0);
+            if (!this.modern) await this.io.sln(ich, 0);
             await this.io.sln();
             switch (ich) {
                 case "?":

@@ -32,6 +32,7 @@ class Olivia {
 
     get whichCastle(): number { return this._getWhichCastle(); }
     set whichCastle(v: number) { this._setWhichCastle(v); }
+    get modern(): boolean { return this.io.modern === true; }
 
     // ── Castle encounter scene ──────────────────────────────────────────
 
@@ -134,19 +135,29 @@ class Olivia {
         if (this.player.olivia_count > 100) {
             this.player.olivia_count = 100;
         }
-        let tmp = "G";
-        await this.io.lln("`2(`0G`2)et inside her head");
-        if (this.player.sex === "M") {
-            tmp += "A";
-            await this.io.lln("`2(`0A`2)sk for a kiss.");
-        } else {
-            await this.io.lln("`2(`0C`2)onsole her.");
-            await this.io.lln("`2(`0D`2)o her hair.");
-            tmp += "CD";
+        if (!this.modern) {
+            await this.io.lln("`2(`0G`2)et inside her head");
+            if (this.player.sex === "M") {
+                await this.io.lln("`2(`0A`2)sk for a kiss.");
+            } else {
+                await this.io.lln("`2(`0C`2)onsole her.");
+                await this.io.lln("`2(`0D`2)o her hair.");
+            }
+            await this.io.sln();
+            await this.io.lw("What will it be? [`0G`2] `8:`% ", 2);
         }
-        await this.io.sln();
-        await this.io.lw("What will it be? [`0G`2] `8:`% ", 2);
-        const och = await this._oliviaGetch(tmp);
+        const choices: { key: string; label: string }[] = [
+            { key: 'G', label: 'Get inside her head' },
+        ];
+        if (this.player.sex === "M") {
+            choices.push({ key: 'A', label: 'Ask for a kiss.' });
+        } else {
+            choices.push(
+                { key: 'C', label: 'Console her.' },
+                { key: 'D', label: 'Do her hair.' },
+            );
+        }
+        const och = await this._oliviaGetch(choices);
         this.player.olivia_count += 1;
         this.player.put();
         switch (och) {
@@ -171,10 +182,10 @@ class Olivia {
         return;
     }
 
-    private async _oliviaGetch(chars: string): Promise<string> {
+    private async _oliviaGetch(options: { key: string; label: string }[]): Promise<string> {
         let ich: string;
+        const chars = options.map(option => option.key);
 
-        const options = chars.split('').map(c => ({ key: c, label: c }));
         this.io.emitPrompt('olivia_choice', options);
         do {
             ich = (await this.io.getkey()).toUpperCase();
@@ -182,7 +193,7 @@ class Olivia {
                 ich = chars[0];
             }
         } while (chars.indexOf(ich) === -1);
-        await this.io.sln(ich, 0);
+        if (!this.modern) await this.io.sln(ich, 0);
         return ich;
     }
 
@@ -199,11 +210,16 @@ class Olivia {
             await this.io.lln('`0"I see you, foolish girl.  Leave me alone!" `2the head shouts.');
         }
         await this.io.sln();
-        await this.io.lln("`2(`0A`2)pologize for what you did last time");
-        await this.io.lln('`2(`0P`2)lay some "head ball"');
-        await this.io.sln();
-        await this.io.lw("`2Well? [`0A`2] `2: `0", 2);
-        const ich = await this._oliviaGetch("AP");
+        if (!this.modern) {
+            await this.io.lln("`2(`0A`2)pologize for what you did last time");
+            await this.io.lln('`2(`0P`2)lay some "head ball"');
+            await this.io.sln();
+            await this.io.lw("`2Well? [`0A`2] `2: `0", 2);
+        }
+        const ich = await this._oliviaGetch([
+            { key: 'A', label: 'Apologize for what you did last time' },
+            { key: 'P', label: 'Play some "head ball"' },
+        ]);
         await this.io.sln();
         if (ich === "P") {
             switch (random(3)) {
@@ -305,11 +321,16 @@ class Olivia {
         await this.io.sln();
         await this.io.lln("`2You catch a glimpse of something moving in the mouth of the cave.");
         await this.io.sln();
-        await this.io.lln("`2(`0I`2)nvestigate further");
-        await this.io.lln("`2(`0G`2)et smart and leave it alone");
-        await this.io.sln();
-        await this.io.lw("`2Well? [`0I`2] : `0", 2);
-        const och = await this._oliviaGetch("IG");
+        if (!this.modern) {
+            await this.io.lln("`2(`0I`2)nvestigate further");
+            await this.io.lln("`2(`0G`2)et smart and leave it alone");
+            await this.io.sln();
+            await this.io.lw("`2Well? [`0I`2] : `0", 2);
+        }
+        const och = await this._oliviaGetch([
+            { key: 'I', label: 'Investigate further' },
+            { key: 'G', label: 'Get smart and leave it alone' },
+        ]);
         if (och === "G") {
             await this.io.sln();
             await this.io.lln("`2You hurry away from this evil place.");
@@ -334,12 +355,17 @@ class Olivia {
             await this.io.lln("`2You stare at the head in shock.");
         }
         await this.io.sln();
-        await this.io.lln("`2(`0A`2)sk the head who she is");
-        await this.io.lln("`2(`0B`2)oot her a distance");
-        await this.io.sln();
-        await this.io.sln();
-        await this.io.lln("`2After careful consideration you.. [`0A`2] `8: `%");
-        const och2 = await this._oliviaGetch("AB");
+        if (!this.modern) {
+            await this.io.lln("`2(`0A`2)sk the head who she is");
+            await this.io.lln("`2(`0B`2)oot her a distance");
+            await this.io.sln();
+            await this.io.sln();
+            await this.io.lln("`2After careful consideration you.. [`0A`2] `8: `%");
+        }
+        const och2 = await this._oliviaGetch([
+            { key: 'A', label: 'Ask the head who she is' },
+            { key: 'B', label: 'Boot her a distance' },
+        ]);
         await this.io.sln();
         if (och2 === "B") {
             await this.io.lln('`0"C\'mere you freak of nature!" `2you taunt, grabbing her by the hair.');
@@ -376,11 +402,16 @@ class Olivia {
                 await this.io.lln('`0"I\'m ready for love again.    Do you want to mess around?" `2she states bluntly.');
                 await this.io.lln("");
             }
-            await this.io.lln("`2(`0B`2)e pleasured by Olivia");
-            await this.io.lln("`2(`0T`2)urn her down.");
-            await this.io.sln();
-            await this.io.lw("What will it be? [`0B`2] `8:`% ", 2);
-            const och = await this._oliviaGetch("BT");
+            if (!this.modern) {
+                await this.io.lln("`2(`0B`2)e pleasured by Olivia");
+                await this.io.lln("`2(`0T`2)urn her down.");
+                await this.io.sln();
+                await this.io.lw("What will it be? [`0B`2] `8:`% ", 2);
+            }
+            const och = await this._oliviaGetch([
+                { key: 'B', label: 'Be pleasured by Olivia' },
+                { key: 'T', label: 'Turn her down.' },
+            ]);
             if (och === "B") {
                 await this.io.sln();
                 await this.io.lln("`0You stroke her stump lovingly.");

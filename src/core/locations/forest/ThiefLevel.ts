@@ -18,6 +18,7 @@ class ThiefLevel {
     ) {}
 
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
+    get modern(): boolean { return this._uiMode.mode === 'modern'; }
 
     // ── Thief encounter ─────────────────────────────────────────────────
 
@@ -53,14 +54,14 @@ class ThiefLevel {
 
         while (true) {
             await this.io.sln();
-            if (!this.rip) {
+            if (!this.rip && !this.modern) {
                 await this.io.lln("`2(`0G`2)ive Them A Hard Earned Gem");
                 await this.io.lln("`2(`0S`2)pit In Their Faces");
                 await this.io.lln("`2(`0M`2)umble Apologies And Run");
                 await this.io.sln();
             }
             ich = await this.io.commandPrompt('thief_choice', [
-                { key: 'G', label: 'Give Them A Gem' },
+                { key: 'G', label: 'Give Them A Hard Earned Gem' },
                 { key: 'S', label: 'Spit In Their Faces' },
                 { key: 'M', label: 'Mumble Apologies And Run' },
             ], true);
