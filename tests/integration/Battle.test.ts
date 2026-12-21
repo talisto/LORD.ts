@@ -206,11 +206,23 @@ describe('Battle', () => {
 
             const attacks = recordAttacks();
             await harness.context.battle.enemyAttack(weakAttacker);
-            expect(attacks[0]).toMatchObject({ event: 'enemy_attack', result: 'miss', damage: 0, defenderHp: 1000 });
+            expect(attacks[0]).toMatchObject({ event: 'enemy_attack', result: 'miss', weapon: 'Twig', damage: 0, defenderHp: 1000 });
 
             // With str=1 and player def=50000, attack should miss
             expect(harness.outputContains('misses')).toBe(true);
         });
+
+        test.each([
+            ['Huge Claw', 0], ['Swishing Tail', 1], ['Flaming Breath', 2], ['Stomping The Ground', 3],
+        ] as const)(
+            'reports the selected dragon weapon without formatting: %s', async (weapon, roll) => {
+                harness = TestHarness.create({ playerOverrides: { hp: 100, hp_max: 100, def: 0 } });
+                const attacks = recordAttacks();
+                harness.rng.queueRandomValues([0, roll, 0]);
+                await harness.context.battle.enemyAttack({ ...weakEnemy(), is_dragon: true, str: 10 });
+                expect(attacks[0]).toMatchObject({ weapon, damage: roll === 2 ? 10 : 5 });
+            },
+        );
 
         test('a shield can absorb a hit without a miss', async () => {
             harness = TestHarness.create({ playerOverrides: { hp: 10, hp_max: 10, def: 0, light_shield: true } });

@@ -210,7 +210,7 @@ class Battle {
         }
         atk = atk - this.player.def;
         if (atk < 1) {
-            this.io.events?.emitCombatAttack('enemy_attack', op.name, this.player.name, 0, this.player.hp, false, 'miss');
+            this.io.events?.emitCombatAttack('enemy_attack', op.name, this.player.name, 0, this.player.hp, false, 'miss', dispStr(op.weapon));
             await this.io.lln("`%** `0" + op.name + "`2 misses you Completely! `%**");
             return;
         }
@@ -231,7 +231,7 @@ class Battle {
             if (this.player.hp < 1) {
                 this.player.dead = true;
             }
-            this.io.events?.emitCombatAttack('enemy_attack', op.name, this.player.name, atk, this.player.hp, powerMove);
+            this.io.events?.emitCombatAttack('enemy_attack', op.name, this.player.name, atk, this.player.hp, powerMove, 'hit', dispStr(op.weapon));
             this.io.foreground(4);
             await this.io.lln(prettyInt(atk) + " `2damage! `4**");
             if (this.player.has_fairy !== undefined && this.player.has_fairy && this.player.dead) {

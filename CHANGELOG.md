@@ -9,6 +9,8 @@ originally created by Seth Able Robinson.
 
 ### Added
 
+- Enemy attack events can report the weapon selected for that strike, including misses and changes during battle.
+
 - Shop confirmation prompts can include the actual sale, purchase or buyback price, equipment bonuses and purchase requirements. Merchant dialogue remains part of the response.
 - Player stats include class, sex, skill ranks, uses, companions, children, the accuracy amulet and the current trainer's experience target. The character report identifies its final pause with an optional character prompt view including spouse names.
 - Combat attack events report hits and misses through `result` and mark power moves with `critical`. A miss reports zero damage and unchanged defender HP.

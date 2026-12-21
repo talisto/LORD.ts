@@ -64,6 +64,8 @@ export interface CombatAttackEvent extends GameEventBase {
     defender: string;
     defenderHp: number;
     critical?: boolean;
+    /** Display name of the weapon used for this strike, which can vary by round. */
+    weapon?: string;
     /** A miss leaves HP unchanged. A hit may also deal zero damage. */
     result?: 'hit' | 'miss';
 }
@@ -627,6 +629,7 @@ export class GameEvents {
         defenderHp: number,
         critical?: boolean,
         result: 'hit' | 'miss' = 'hit',
+        weapon?: string,
     ): void {
         this.emit({
             category: 'combat',
@@ -637,6 +640,7 @@ export class GameEvents {
             defenderHp,
             critical,
             result,
+            ...(weapon ? { weapon } : {}),
             timestamp: new Date().toISOString(),
         });
     }
