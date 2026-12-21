@@ -211,7 +211,9 @@ describe('Large forest event classes', () => {
         await tavern.run();
 
         expect(player.gold).toBe(150);
-        expect(io.emitPrompt).toHaveBeenCalledWith('tavern_wager', [], 'number');
+        expect(io.emitPrompt).toHaveBeenCalledWith('tavern_wager', [], 'number', undefined, {
+            kind: 'tavern_game', complete: false, data: { game: 'number', phase: 'wager', gold: 100 },
+        });
     });
 
     test('DarkhorseTavern chance practice line path works', async () => {

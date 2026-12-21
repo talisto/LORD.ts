@@ -62,8 +62,8 @@ export class IO {
         return this.output.showRip(fname, update);
     }
 
-    async more(): Promise<void> {
-        return this.output.more();
+    async more(view?: PromptViewInput): Promise<void> {
+        return this.output.more(view);
     }
 
     async moreNoMail(view?: PromptViewInput): Promise<void> {

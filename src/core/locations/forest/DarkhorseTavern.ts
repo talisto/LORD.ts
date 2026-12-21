@@ -5,6 +5,7 @@
  * challenge other patrons to fights, and interact with the shady regulars.
  */
 import { random, format, prettyInt, cleanStr, spacePad } from '@lordts/util/Util';
+import type { PromptViewInput, TavernGamePromptView } from '../../GameEvents';
 import type Blackjack from '../../locations/Blackjack';
 import type { LoadedPlayerRecord, UiMode } from '../../types';
 import type IO from '../../io/IO';
@@ -13,6 +14,8 @@ import type Player from '../../Player';
 import type RedDragonInn from '../../locations/RedDragonInn';
 import type { Settings } from '../../types';
 import type State from '../../State';
+
+type TavernGame = TavernGamePromptView['data']['game'];
 
 class DarkhorseTavern {
     constructor(
@@ -105,7 +108,14 @@ class DarkhorseTavern {
         }
     }
 
-    private async _wager(): Promise<number> {
+    private gameView(game: TavernGame, phase: TavernGamePromptView['data']['phase'], bet?: number): PromptViewInput {
+        return {
+            kind: 'tavern_game', complete: false,
+            data: { game, phase, gold: this.player.gold, ...(bet !== undefined ? { bet } : {}) },
+        };
+    }
+
+    private async _wager(game: TavernGame): Promise<number> {
         let ret: number;
 
         do {
@@ -115,7 +125,7 @@ class DarkhorseTavern {
                     "`2 will you hazard? (`00`2 to chicken out)",
             );
             await this.io.lw("`2WAGER : `0", 2);
-            this.io.emitPrompt('tavern_wager', [], 'number');
+            this.io.emitPrompt('tavern_wager', [], 'number', undefined, this.gameView(game, 'wager'));
             ret = parseInt(await this.io.getstr({ len: 11, integer: true }), 10);
             if (isNaN(ret)) {
                 ret = 0;
@@ -150,7 +160,7 @@ class DarkhorseTavern {
         await this.io.sln();
         await this.io.lln("`2The old man studies you quietly for a moment.  Then screams in delight.");
         await this.io.sln();
-        await this.io.moreNoMail();
+        await this.io.moreNoMail(this.gameView('number', 'play', bet));
         // DIFF: This was clearly broken, and he always guess right.
         // it was hisnum !== mynum in the loop test.
         // ~45% chance old man guesses correctly; otherwise pick any wrong number
@@ -189,7 +199,7 @@ class DarkhorseTavern {
     private async _gambleMugGame(bet: number): Promise<void> {
         await this.io.lln('`0"Agreed!" `2The old man waits for your response.');
         await this.io.sln();
-        await this.io.more();
+        await this.io.more(this.gameView('mugs', 'play', bet));
         switch (random(2)) {
             case 0:
                 await this.io.lln("`2You demand to see what's in the first mug!");
@@ -233,7 +243,7 @@ class DarkhorseTavern {
         await this.io.sln();
         await this.io.lln('`0"You\'ll never hit it, sharpshooter!  Throw it already!"');
         await this.io.sln();
-        await this.io.more();
+        await this.io.more(this.gameView('dagger', 'play', bet));
         await this.io.lln("`2You give it your best shot.");
         await this.io.sln();
         await this.io.lw("`%** `0WHO", 2);
@@ -319,8 +329,8 @@ class DarkhorseTavern {
                 await this.io.sln();
                 await this.io.lln('`0"I\'ll play a game with ya, kid!  I\'ll bet I can guess what number you are thinkin\'!"');
                 await this.io.sln();
-                await this.io.more();
-                bet = await this._wager();
+                await this.io.more(this.gameView('number', 'offer'));
+                bet = await this._wager('number');
                 if (bet === 0) {
                     await this.io.lln("`2The old man laughs in your face then continues his carving in the table.");
                     break;
@@ -334,8 +344,8 @@ class DarkhorseTavern {
                 await this.io.sln();
                 await this.io.lln('`2The old man grabs two wooden mugs from a table and slaps them down in front of you upside down.  `0"Guess which one I hid muh teeth in!"');
                 await this.io.sln();
-                await this.io.more();
-                bet = await this._wager();
+                await this.io.more(this.gameView('mugs', 'offer'));
+                bet = await this._wager('mugs');
                 if (bet === 0) {
                     await this.io.lln("`2The old man laughs in your face then continues his carving in the table.");
                     break;
@@ -351,8 +361,8 @@ class DarkhorseTavern {
                 await this.io.sln();
                 await this.io.lln("`0\"I'll bet you can't knock this off my head without getting me wet!\"");
                 await this.io.sln();
-                await this.io.more();
-                bet = await this._wager();
+                await this.io.more(this.gameView('dagger', 'offer'));
+                bet = await this._wager('dagger');
                 if (bet === 0) {
                     await this.io.lln("`2The old man laughs in your face then continues his carving in the table.");
                     break;

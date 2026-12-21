@@ -304,7 +304,18 @@ export interface RecoveryPromptView extends PromptViewBase {
     data: { phase: 'defeat' | 'fairy_alert' | 'fairy_release' | 'fairy_heal' };
 }
 
+export interface TavernGamePromptView extends PromptViewBase {
+    kind: 'tavern_game';
+    data: {
+        game: 'number' | 'mugs' | 'dagger';
+        phase: 'offer' | 'wager' | 'play';
+        gold: number;
+        bet?: number;
+    };
+}
+
 export type PromptView =
+    | TavernGamePromptView
     | RecoveryPromptView
     | CharacterPromptView
     | BlackjackPromptView
@@ -315,6 +326,7 @@ export type PromptView =
     | BattlePromptView;
 
 export type PromptViewInput =
+    | Omit<TavernGamePromptView, 'version' | 'serial' | 'source'>
     | Omit<RecoveryPromptView, 'version' | 'serial' | 'source'>
     | Omit<CharacterPromptView, 'version' | 'serial' | 'source'>
     | Omit<BlackjackPromptView, 'version' | 'serial' | 'source'>

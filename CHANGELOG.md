@@ -9,6 +9,8 @@ originally created by Seth Able Robinson.
 
 ### Added
 
+- Optional tavern game prompts identify the challenge, phase, available gold and accepted wager.
+
 - Optional prompt metadata identifies the defeat report, fairy rescue stages and the first character report after revival.
 
 - Enemy attack events can report the weapon selected for that strike, including misses and changes during battle.
