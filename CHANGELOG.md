@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+## [1.6.0] - 2026-12-21
+
 - PvP combat encounter events now report player `classId` and `sex` and no longer include image paths.
 - Module hints now accept an optional `subjectId`. Legacy `portrait` fields are ignored while other valid hints are preserved.
 
