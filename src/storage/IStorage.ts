@@ -205,6 +205,12 @@ export interface IStorage extends IRecordFileFactory {
     /** Total number of player record slots (including empty/deleted). */
     getPlayerCount(): number;
 
+    /**
+     * Record indexes of non-hidden online player rows (on_now and name != 'X').
+     * Storage backends should avoid materializing full records when possible.
+     */
+    getOnlinePlayerIds(): number[];
+
     // ========== WORLD STATE (HIGH-LEVEL) ==========
 
     /**

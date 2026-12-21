@@ -377,6 +377,18 @@ export abstract class BaseStorage implements IStorage {
         return this.pfile().length;
     }
 
+    getOnlinePlayerIds(): number[] {
+        const ids: number[] = [];
+        const count = this.getPlayerCount();
+        for (let i = 0; i < count; i += 1) {
+            const rec = this.getPlayer(i);
+            if (rec !== null && rec.on_now === true && rec.name !== 'X') {
+                ids.push(i);
+            }
+        }
+        return ids;
+    }
+
     getState(): IRecordData {
         const sf = this.statefile();
         if (sf.length < 1) {

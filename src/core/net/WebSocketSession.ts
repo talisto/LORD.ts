@@ -71,6 +71,15 @@ export class WebSocketSession implements ISession {
     /** Callback to get current player stats (set by server after context is created). */
     private _getPlayerStats: (() => PlayerStats | null) | null = null;
 
+    /** Monotonic count of delivered input chunks; used to skip repeated stats polling. */
+    private _inputGeneration = 0;
+
+    /** Input generation for which stats were last computed. */
+    private _statsInputGeneration = -1;
+
+    /** Serialized last stats payload sent to the client. */
+    private _lastStatsSignature: string | null = null;
+
     /**
      * Optional callback invoked when a control message (e.g. rip_toggle)
      * arrives from the connection handler.
@@ -162,6 +171,7 @@ export class WebSocketSession implements ISession {
     deliverKeys(data: string): void {
         if (this._closed) return;
         this._lastActivityTime = Date.now();
+        if (data.length > 0) this._inputGeneration += 1;
         if (data.length > this.MAX_INPUT_CHUNK_CHARS) {
             this._handleInputOverflow(`input chunk too large (${data.length} chars)`);
             return;
@@ -310,11 +320,18 @@ export class WebSocketSession implements ISession {
 
         // Before the client waits for more input, push any pending stats update
         // so the browser HUD stays in sync with the latest server-side state.
-        // Send player stats update to the client before waiting for input
-        if (this._getPlayerStats && this._sendStatsMessage) {
+        // Only recompute after new input arrived or before the first send, then
+        // suppress unchanged payloads (including idle wait loops).
+        if (this._getPlayerStats && this._sendStatsMessage
+            && this._inputGeneration !== this._statsInputGeneration) {
             const stats = this._getPlayerStats();
             if (stats) {
-                this._sendStatsMessage(stats);
+                const signature = JSON.stringify(stats);
+                if (signature !== this._lastStatsSignature) {
+                    this._lastStatsSignature = signature;
+                    this._sendStatsMessage(stats);
+                }
+                this._statsInputGeneration = this._inputGeneration;
             }
         }
 

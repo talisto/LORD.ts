@@ -290,3 +290,17 @@ describe('SqliteStorage', () => {
         });
     });
 });
+
+
+describe('SqliteStorage online player query', () => {
+    test('returns only online, non-dummy player indexes and tolerates malformed rows', () => {
+        const db = new SqliteStorage(':memory:');
+        db.putRecord('players', 0, { name: 'Online', on_now: true });
+        db.putRecord('players', 1, { name: 'X', on_now: true });
+        db.putRecord('players', 2, { name: 'Offline', on_now: false });
+        db.putRecord('players', 3, { name: 'Second', on_now: true });
+        db.db.prepare('INSERT INTO players (idx, data) VALUES (?, ?)').run(4, 'not-json');
+        expect(db.getOnlinePlayerIds().sort((a, b) => a - b)).toEqual([0, 3]);
+        db.close();
+    });
+});

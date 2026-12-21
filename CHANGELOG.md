@@ -7,6 +7,7 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Player statistics now count visible online players through a dedicated storage query instead of loading every player record and reparsing the hidden-player config per player. Unchanged stats are not resent, and idle wait polling skips redundant stat recalculation.
 - Modern display mode hides the legacy alias prompt label and echoes no typed line input in the terminal, and the character creation gender prompt now prints its original question so the Web UI sheet never shows it as empty.
 - The first character report of a new day can include the original colour-coded daily notices in optional prompt metadata. Clients using these views receive one scrollable report without intermediate terminal page breaks.
 

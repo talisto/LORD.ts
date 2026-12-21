@@ -16,6 +16,7 @@ import type { IStorage } from '@lordts/storage/IStorage';
 import type AuthManager from './AuthManager';
 import AuthHandler from './AuthHandler';
 import { SessionLogger } from './SessionLogger';
+import { HiddenPlayerPolicy } from '../HiddenPlayerPolicy';
 
 import * as Sentry from '@sentry/node';
 
@@ -262,11 +263,9 @@ export class SessionManager {
         if (!player || !player.player) return null;
 
         let playersOnline = 0;
-        const allPlayers = player.allPlayers();
-        for (const p of allPlayers) {
-            if (p.name !== 'X' && p.on_now) {
-                playersOnline++;
-            }
+        const hiddenPlayers = HiddenPlayerPolicy.getHiddenPlayerIds(ctx.storage);
+        for (const record of ctx.storage.getOnlinePlayerIds()) {
+            if (!hiddenPlayers.has(record)) playersOnline++;
         }
 
         const p = player.player;

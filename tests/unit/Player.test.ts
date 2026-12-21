@@ -113,6 +113,7 @@ describe('Player', () => {
         });
 
         const visiblePlayers = player.allPlayers();
+        expect(mockContext.storage.getConfig).toHaveBeenCalledTimes(1);
         const allPlayers = player.allPlayers(true);
 
         expect(visiblePlayers).toEqual([{ Record: 0, Yours: true, name: 'Visible' }]);

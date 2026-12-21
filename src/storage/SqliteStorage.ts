@@ -59,6 +59,7 @@ export class SqliteStorage extends BaseStorage {
     private _knownTables?: Set<string>;
     private _stmtCache?: Record<string, PreparedStatements>;
     private _malformedRecordWarnings = new Set<string>();
+    private _onlinePlayerIdsStmt?: Database.Statement;
 
     get filename(): string {
         return path.basename(this.db.name);
@@ -232,6 +233,20 @@ export class SqliteStorage extends BaseStorage {
         const stmts = this._getStatements(tableName);
         const row = stmts.count.get() as CountRow | undefined;
         return row ? row.cnt : 0;
+    }
+
+    getOnlinePlayerIds(): number[] {
+        this._ensureTable('players');
+        if (!this._onlinePlayerIdsStmt) {
+            this._onlinePlayerIdsStmt = this.db.prepare(`
+                SELECT idx FROM players
+                WHERE json_valid(data)
+                  AND json_extract(data, '$.on_now') = 1
+                  AND COALESCE(json_extract(data, '$.name'), '') <> 'X'
+            `);
+        }
+        const rows = this._onlinePlayerIdsStmt.all() as Array<{ idx: number }>;
+        return rows.map(row => row.idx);
     }
 
     nextIndex(tableName: string): number {

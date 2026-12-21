@@ -44,3 +44,45 @@ describe('WebSocketSession', () => {
         expect(output).toBe('Hero');
     });
 });
+
+    test('stats recompute only after new input and skip unchanged payloads', async () => {
+        const session = new WebSocketSession();
+        const send = jest.fn<void, [Record<string, unknown>]>();
+        let hp = 10;
+        session.setStatsHandler(stats => send(stats as unknown as Record<string, unknown>));
+        session.setStatsProvider(() => ({ name: 'Hero', hp }) as never);
+
+        await session.waitkey(0);
+        expect(send).toHaveBeenCalledTimes(1);
+
+        // Repeated idle polling with no new input skips both provider and send.
+        await session.waitkey(0);
+        expect(send).toHaveBeenCalledTimes(1);
+
+        session.deliverKeys('A');
+        hp = 5;
+        await session.waitkey(0);
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(send.mock.calls[1][0]).toEqual({ name: 'Hero', hp: 5 });
+
+        session.deliverKeys('B');
+        await session.waitkey(0);
+        expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    test('stats skip unchanged payloads while refreshing after new input', async () => {
+        const session = new WebSocketSession();
+        const provider = jest.fn(() => ({ name: 'Hero' }) as never);
+        const send = jest.fn();
+        session.setStatsProvider(provider);
+        session.setStatsHandler(send);
+
+        await session.waitkey(0);
+        expect(provider).toHaveBeenCalledTimes(1);
+        expect(send).toHaveBeenCalledTimes(1);
+
+        session.deliverKeys('\r');
+        await session.waitkey(0);
+        expect(provider).toHaveBeenCalledTimes(2);
+        expect(send).toHaveBeenCalledTimes(1);
+    });

@@ -29,6 +29,16 @@ export class HiddenPlayerPolicy {
         return hiddenPlayers[String(playerRecord)] !== undefined;
     }
 
+    static getHiddenPlayerIds(storage: IStorage): Set<number> {
+        const hiddenPlayers = this.loadHiddenPlayers(storage);
+        const ids = new Set<number>();
+        for (const key of Object.keys(hiddenPlayers)) {
+            const record = Number.parseInt(key, 10);
+            if (Number.isInteger(record) && record >= 0) ids.add(record);
+        }
+        return ids;
+    }
+
     static hidePlayer(storage: IStorage, playerRecord: number, hiddenSinceDay: number, reason: string): void {
         if (!Number.isInteger(playerRecord) || playerRecord < 0) {
             return;

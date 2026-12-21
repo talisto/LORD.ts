@@ -191,6 +191,7 @@ class Player {
     allPlayers(includeHidden: boolean = false): LoadedPlayerRecord[] {
         const len = this.playerLength();
         const ret: LoadedPlayerRecord[] = [];
+        const hiddenIds = includeHidden ? null : HiddenPlayerPolicy.getHiddenPlayerIds(this.storage);
         for (let i = 0; i < len; i += 1) {
             const p = this.storage.getPlayer(i) as LoadedPlayerRecord | null;
             if (p === null) {
@@ -199,7 +200,7 @@ class Player {
             p.Yours = true;
             // HiddenPlayerPolicy filters sysop-hidden and dummy placeholder
             // records from public views unless the caller explicitly opts in.
-            if (!includeHidden && !HiddenPlayerPolicy.isVisiblePlayer(this.storage, p)) {
+            if (!includeHidden && (p.name === 'X' || hiddenIds?.has(p.Record))) {
                 continue;
             }
             ret.push(p);

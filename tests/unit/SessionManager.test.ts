@@ -139,4 +139,33 @@ describe('SessionManager', () => {
         storage.close();
         sessionManager.shutdown();
     });
+
+    test('player stats count only visible online players via storage query', () => {
+        const storage = {
+            getOnlinePlayerIds: jest.fn(() => [0, 1, 2]),
+            getConfig: jest.fn((name: string) => name === 'hidden_players' ? {
+                '1': { hidden_since_day: 3, reason: 'inactive' },
+            } : null),
+        } as unknown as IStorage;
+        const manager = new SessionManager(projectRoot, projectRoot, storage, {} as AuthManager);
+        const record = {
+            Record: 0, name: 'Hero', level: 1, hp: 20, hp_max: 20,
+            gold: 10, bank: 5, exp: 0, forest_fights: 2, pvp_fights: 1,
+            gem: 0, weapon: 'Stick', arm: 'Coat', str: 5, def: 5, cha: 5,
+            sex: 'M', clss: 1, kids: 0, horse: false, has_fairy: false,
+            amulet: false, skillw: 0, skillm: 0, skillt: 0,
+            levelw: 0, levelm: 0, levelt: 0, dead: false,
+        };
+        const ctx = {
+            storage,
+            player: { player: record },
+            equipment: { getTrainer: () => ({ need: 100 }) },
+        };
+        const stats = (manager as unknown as {
+            _getPlayerStats(context: typeof ctx): { playersOnline: number } | null;
+        })._getPlayerStats(ctx);
+        expect(stats?.playersOnline).toBe(2);
+        expect(storage.getConfig).toHaveBeenCalledTimes(1);
+        manager.shutdown();
+    });
 });
