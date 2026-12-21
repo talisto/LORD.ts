@@ -99,7 +99,8 @@ describe('SessionManager', () => {
                 const events = conn.sendJson.mock.calls.map(([event]) => event);
                 const logout = events.filter(event => event.event === 'logout');
                 expect(logout).toHaveLength(1);
-                expect(logout[0].details).toEqual(outcome === 'return' ? {} : { reason: outcome });
+                const text = expect.stringMatching(/^[^`]+$/);
+                expect(logout[0].details).toEqual(outcome === 'return' ? {} : { reason: outcome, text });
                 const order = conn.sendJson.mock.invocationCallOrder[events.indexOf(logout[0])];
                 expect(conn.send).toHaveBeenCalledWith(expect.stringContaining('last line'));
                 expect(conn.send.mock.invocationCallOrder[0]).toBeLessThan(order);

@@ -8,7 +8,8 @@
 'use strict';
 
 import { GameContext } from '../GameContext';
-import { GameExitError } from '../GameExitError';
+import { stripBacktickCodes } from '@lordts/util/Backtick';
+import { exitText, GameExitError } from '../GameExitError';
 import type { IConnection } from './ConnectionTypes';
 import type { ISession } from '../types';
 import type { IStorage } from '@lordts/storage/IStorage';
@@ -346,7 +347,7 @@ export class SessionManager {
             if (conn.readyState === 1) {
                 adapter.flush();
                 const reason = exit?.reason ?? (ctx.player?.player?.dead ? 'death' : undefined);
-                ctx.events.emitSystem('logout', reason ? { reason } : {});
+                ctx.events.emitSystem('logout', reason ? { reason, text: stripBacktickCodes(exitText[reason]) } : {});
             }
         } catch (e: unknown) {
             const error = e as Error;

@@ -6,7 +6,7 @@
 import { stripBacktickCodes } from '@lordts/util/Backtick';
 import { File } from '@lordts/util/FileUtils';
 import Lazy from '@lordts/util/Lazy';
-import { GameExitError } from '../GameExitError';
+import { exitText, GameExitError } from '../GameExitError';
 import type { PromptOption } from '../GameEvents';
 import type FileUtils from '@lordts/util/FileUtils';
 import type { IStorage } from '@lordts/storage/IStorage';
@@ -153,7 +153,7 @@ class Town {
         await this.io.sln();
         await this.io.lln("`%Quitting To The Fields...");
         await this.io.lln(this.io.divider(0, '`0'), 0);
-        await this.io.lln("`2You find a comfortable place to sleep under a small tree...");
+        await this.io.lln(exitText.fields);
         await this.io.sln();
         this.player.on_now = false;
         this.player.put();

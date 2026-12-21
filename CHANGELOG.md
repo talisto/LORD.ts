@@ -7,6 +7,10 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+## [1.6.1] - 2026-12-21
+
+- Logout events include the original closing line as plain text for defeat, same-day re-entry, the inn and the fields.
+
 ## [1.6.0] - 2026-12-21
 
 - PvP combat encounter events now report player `classId` and `sex` and no longer include image paths.

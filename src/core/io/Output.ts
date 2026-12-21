@@ -8,6 +8,7 @@
 
 'use strict';
 
+import { exitText } from '../GameExitError';
 import { File } from '@lordts/util/FileUtils';
 import * as path from 'path';
 import type { SharedFileState } from '@lordts/util/FileUtils';
@@ -516,7 +517,7 @@ export class Output {
         await this.lln("`2TEN PERCENT OF EXPERIENCE `4LOST`2.");
         await this.sln("");
         this.foreground(2);
-        await this.lln("You have been defeated on your way to glory.  The road to success is long and hard.  You have encountered a minor setback.  But do `0NOT`2 lose heart, you can continue your struggle tomorrow.");
+        await this.lln(exitText.death);
         await this.sln();
         await this.moreNoMail({ kind: 'recovery', complete: false, data: { phase: 'defeat' } });
     }

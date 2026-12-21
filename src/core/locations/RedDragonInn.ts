@@ -23,7 +23,7 @@ import type { LoadedPlayerRecord, UiMode } from '../types';
 import type { PromptOption } from '../GameEvents';
 import type { Marriage } from '../Marriage';
 import { BankTransferAmountPolicy } from '../BankTransferAmountPolicy';
-import { GameExitError } from '../GameExitError';
+import { exitText, GameExitError } from '../GameExitError';
 import type { LdyManager } from '../lady/LdyManager';
 import type { IStorage } from '@lordts/storage/IStorage';
 import {
@@ -337,7 +337,7 @@ export class RedDragonInn {
         await this.io.sln(this.io.divider());
         this.io.foreground(2);
         await this.io.sln("You are escorted to a small but cozy room in the Inn.");
-        await this.io.lln("You relax on the soft bed, and soon fall asleep, still wearing your armour.");
+        await this.io.lln(exitText.inn);
         await this.io.sln();
         await this.io.sln();
         this.player.on_now = false;

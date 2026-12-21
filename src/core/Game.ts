@@ -24,7 +24,7 @@ import type Town from './locations/Town';
 import type Player from './Player';
 import type { IGMPlace } from './types';
 import { Lazy } from '@lordts/util/Lazy';
-import { GameExitError } from './GameExitError';
+import { exitText, GameExitError } from './GameExitError';
 import { HiddenPlayerPolicy } from './HiddenPlayerPolicy';
 import { PlayerIpHistoryPolicy } from './PlayerIpHistoryPolicy';
 
@@ -150,7 +150,7 @@ class Game {
             }
             if (this.player.dead || this.player.hp < 1) {
                 this.player.dead = true;
-                await this.io.lln("`2You have been `4killed`2 today.  You will not be allowed to play until TOMORROW.");
+                await this.io.lln(exitText.killed_today);
                 this.player.on_now = false;
                 this.player.put();
                 await this.io.sln();

@@ -1,6 +1,6 @@
 {
   "name": "lord-ts",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Legend of the Red Dragon - Typescript / Node.js port",
   "main": "server.js",
   "engines": {
