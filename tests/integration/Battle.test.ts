@@ -256,7 +256,15 @@ describe('Battle', () => {
             // Seed to avoid power move
             harness.rng.queueRandomValues([0.5]);  // random(30) ≠ 1
 
+            harness.context.uiMode.mode = 'modern';
+            harness.context.uiMode.viewsEnabled = true;
+            const phases: string[] = [];
+            harness.context.events.on(event => {
+                if (event.category === 'prompt' && event.view?.kind === 'recovery') phases.push(event.view.data.phase);
+            });
+            harness.queueKeys('\r', '\r', '\r');
             await harness.context.battle.enemyAttack(killer);
+            expect(phases).toEqual(['fairy_alert', 'fairy_release', 'fairy_heal']);
 
             expect(harness.player!.dead).toBe(false);
             expect(harness.player!.has_fairy).toBe(false);

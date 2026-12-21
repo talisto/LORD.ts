@@ -9,6 +9,8 @@ originally created by Seth Able Robinson.
 
 ### Added
 
+- Optional prompt metadata identifies the defeat report, fairy rescue stages and the first character report after revival.
+
 - Enemy attack events can report the weapon selected for that strike, including misses and changes during battle.
 
 - Shop confirmation prompts can include the actual sale, purchase or buyback price, equipment bonuses and purchase requirements. Merchant dialogue remains part of the response.

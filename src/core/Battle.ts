@@ -288,15 +288,15 @@ class Battle {
         await this.io.sln();
         await this.io.lln("`%YOU FEEL A BUZZING IN YOUR POUCH!");
         await this.io.sln();
-        await this.io.moreNoMail();
+        await this.io.moreNoMail({ kind: 'recovery', complete: false, data: { phase: 'fairy_alert' } });
         await this.io.lln("`2Knowing you are too weak to go on, you decide to release the fairy in your pocket.");
         await this.io.sln();
-        await this.io.moreNoMail();
+        await this.io.moreNoMail({ kind: 'recovery', complete: false, data: { phase: 'fairy_release' } });
         await this.io.lln("`0The tiny thing rises in the air - And blows you a kiss!");
         await this.io.sln();
         await this.io.lln("`%YOU FEEL MUCH BETTER!");
         await this.io.sln();
-        await this.io.moreNoMail();
+        await this.io.moreNoMail({ kind: 'recovery', complete: false, data: { phase: 'fairy_heal' } });
         this.player.has_fairy = false;
         this.player.dead = false;
         this.player.hp = this.player.hp_max;

@@ -295,10 +295,17 @@ export interface ShopPromptView extends PromptViewBase {
 /** Identifies the character report and adds relationships resolved for this page. */
 export interface CharacterPromptView extends PromptViewBase {
     kind: 'character';
-    data: { spouses: string[] };
+    data: { spouses: string[]; revived?: boolean };
+}
+
+/** Identifies the current narrative pause. The prose remains in the output stream. */
+export interface RecoveryPromptView extends PromptViewBase {
+    kind: 'recovery';
+    data: { phase: 'defeat' | 'fairy_alert' | 'fairy_release' | 'fairy_heal' };
 }
 
 export type PromptView =
+    | RecoveryPromptView
     | CharacterPromptView
     | BlackjackPromptView
     | DuelPromptView
@@ -308,6 +315,7 @@ export type PromptView =
     | BattlePromptView;
 
 export type PromptViewInput =
+    | Omit<RecoveryPromptView, 'version' | 'serial' | 'source'>
     | Omit<CharacterPromptView, 'version' | 'serial' | 'source'>
     | Omit<BlackjackPromptView, 'version' | 'serial' | 'source'>
     | Omit<DuelPromptView, 'version' | 'serial' | 'source'>

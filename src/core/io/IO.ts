@@ -66,8 +66,8 @@ export class IO {
         return this.output.more();
     }
 
-    async moreNoMail(): Promise<void> {
-        return this.output.moreNoMail();
+    async moreNoMail(view?: PromptViewInput): Promise<void> {
+        return this.output.moreNoMail(view);
     }
 
     async showFile(fname: string, quote?: boolean, mail?: boolean): Promise<void> {
@@ -86,8 +86,8 @@ export class IO {
         return this.output.showBuffer(buf, quote, mail);
     }
 
-    async showStats(): Promise<void> {
-        return this.output.showStats();
+    async showStats(revived = false): Promise<void> {
+        return this.output.showStats(revived);
     }
 
     async showLooks(op: { sex: string; cha: number }): Promise<void> {

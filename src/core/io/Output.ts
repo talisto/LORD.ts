@@ -209,13 +209,13 @@ export class Output {
 
     // ── Paging ────────────────────────────────────────────────────────────
 
-    async moreNoMail(): Promise<void> {
+    async moreNoMail(view?: PromptViewInput): Promise<void> {
         const oa = this.session.attr.value;
 
         this.curlinenum = 1;
         if (this.rip) await this.lw("<CLICK>");
         else await this.lw("`2<`0MORE`2>", 2);
-        this.requireIo.emitPrompt('more', [{ key: '\r', label: 'Continue' }]);
+        this.requireIo.emitPrompt('more', [{ key: '\r', label: 'Continue' }], undefined, undefined, view);
         const moreKey = await this.requireIo.getkey();
         // If the player pressed an arrow key, only the leading ESC byte was
         // returned.  Silently drain the trailing sequence bytes (e.g. '[A') so
@@ -518,7 +518,7 @@ export class Output {
         this.foreground(2);
         await this.lln("You have been defeated on your way to glory.  The road to success is long and hard.  You have encountered a minor setback.  But do `0NOT`2 lose heart, you can continue your struggle tomorrow.");
         await this.sln();
-        await this.moreNoMail();
+        await this.moreNoMail({ kind: 'recovery', complete: false, data: { phase: 'defeat' } });
     }
 
     /**
@@ -671,9 +671,9 @@ export class Output {
         }
     }
 
-    async showStats(): Promise<void> {
+    async showStats(revived = false): Promise<void> {
         const spouses = await this.requireIo.withViewOutput(() => this.writeStats());
-        await this.more({ kind: 'character', complete: true, data: { spouses } });
+        await this.more({ kind: 'character', complete: true, data: { spouses, ...(revived ? { revived } : {}) } });
     }
 
     private async writeStats(): Promise<string[]> {

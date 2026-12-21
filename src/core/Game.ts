@@ -140,6 +140,7 @@ class Game {
         await this.log.createLog(false);
         // player.time tracks the last day they played; if it matches today
         // they get a limited return session (no wakeUp, can't play if dead)
+        const wasDead = this.player.dead || this.player.hp < 1;
         if (this.player.time === this.state.days) {
             this.io.foreground(2);
             await this.io.sln();
@@ -168,7 +169,7 @@ class Game {
         // handled as a graphical overlay), so there is nothing for the player to
         // acknowledge - skip the pre-stats <MORE> prompt.
         if (!this.modern) await this.io.moreNoMail();
-        await this.io.showStats();
+        await this.io.showStats(wasDead && !this.player.dead && this.player.hp > 0);
         if (this.mail.mailCheck()) {
             await this.io.sln();
             await this.io.lln("`%You have mail today!");
