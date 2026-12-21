@@ -86,8 +86,8 @@ export class IO {
         return this.output.showBuffer(buf, quote, mail);
     }
 
-    async showStats(revived = false): Promise<void> {
-        return this.output.showStats(revived);
+    async showStats(revived = false, morning?: string[]): Promise<void> {
+        return this.output.showStats(revived, morning);
     }
 
     async showLooks(op: { sex: string; cha: number }): Promise<void> {

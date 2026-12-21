@@ -298,7 +298,7 @@ export interface ShopPromptView extends PromptViewBase {
 /** Identifies the character report and adds relationships resolved for this page. */
 export interface CharacterPromptView extends PromptViewBase {
     kind: 'character';
-    data: { spouses: string[]; revived?: boolean };
+    data: { spouses: string[]; revived?: boolean; morning?: string[] };
 }
 
 /** Identifies the current narrative pause. The prose remains in the output stream. */

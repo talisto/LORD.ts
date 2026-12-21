@@ -23,6 +23,7 @@ import type { LoadedPlayerRecord, UiMode } from '../types';
 import type { PromptOption } from '../GameEvents';
 import type { Marriage } from '../Marriage';
 import { BankTransferAmountPolicy } from '../BankTransferAmountPolicy';
+import { BACKTICK_FG_MAP } from '@lordts/util/Backtick';
 import { exitText, GameExitError } from '../GameExitError';
 import type { LdyManager } from '../lady/LdyManager';
 import type { IStorage } from '@lordts/storage/IStorage';
@@ -72,7 +73,19 @@ export class RedDragonInn {
 
     // ── Inn operations ──────────────────────────────────────────────────
 
-    async wakeUp(): Promise<void> {
+    async wakeUp(): Promise<string[]> {
+        // The login roster and the daily report are separate pages. Don't
+        // carry the roster's line count into an illustrated morning.
+        if (this.io.events?.viewsActive) this.io.output.curlinenum = 1;
+        // Preserve the daily notices across the screen clear at the character report.
+        const notices: string[] = [];
+        const notice = (line: string): string => {
+            // Some lines inherit colour from foreground() rather than an inline code.
+            const fg = this.io.output.session.attr.value & 15;
+            const code = Object.keys(BACKTICK_FG_MAP).find(key => BACKTICK_FG_MAP[key] === fg);
+            notices.push(line.startsWith('`') || !code ? line : '`' + code + line);
+            return line;
+        };
         let mstr: string;
         const vds: string[] = ["AIDS!", "HERPES!", "SYPHILIS!", "GONORRHEA!", "the HIV virus!"];
         const sethSupport: string[] = [
@@ -128,29 +141,28 @@ export class RedDragonInn {
             if (this.player.clss === 1 || this.player.clss === 3) {
                 this.io.foreground(15);
                 const usePointDivisor = this.player.clss === 1 ? deathKnightUsePointDivisor : thiefUsePointDivisor;
-                await this.io.sln("(Remember, " + prettyInt(usePointDivisor) + " Skill Points = 1 Use Point)", 17);
+                await this.io.sln(notice("(Remember, " + prettyInt(usePointDivisor) + " Skill Points = 1 Use Point)"), 17);
                 await this.io.sln();
             }
             this.io.foreground(10);
             if (this.player.clss === 1) {
-                await this.io.lln("For being a `%Death Knight`0, you get an extra `%Death Knight`0 use point!");
+                await this.io.lln(notice("For being a `%Death Knight`0, you get an extra `%Death Knight`0 use point!"));
             } else if (this.player.clss === 2) {
-                await this.io.lln("For being a `5Mystical Skills`0 student, you get an extra use point for today!");
+                await this.io.lln(notice("For being a `5Mystical Skills`0 student, you get an extra use point for today!"));
             } else if (this.player.clss === 3) {
-                await this.io.lln("For being a Pilferer, you get an extra `%Thieving Skills`0 use point!");
+                await this.io.lln(notice("For being a Pilferer, you get an extra `%Thieving Skills`0 use point!"));
             }
 
             await this.io.sln();
             if (this.player.kids > 0) {
                 this.io.foreground(2);
-                this.io.sw("You are inspired by your child", 2);
-                if (this.player.kids === 1) {
-                    await this.io.sln(".", 0);
-                } else {
-                    await this.io.sln("ren.", 0);
-                }
+                const inspiration = "You are inspired by your child";
+                const ending = this.player.kids === 1 ? "." : "ren.";
+                this.io.sw(inspiration, 2);
+                await this.io.sln(ending, 0);
+                notice(inspiration + ending);
                 await this.io.sln();
-                await this.io.lln("`%YOU RECEIVE `0" + prettyInt(this.player.kids) + " `%EXTRA FOREST FIGHTS FOR TODAY.");
+                await this.io.lln(notice("`%YOU RECEIVE `0" + prettyInt(this.player.kids) + " `%EXTRA FOREST FIGHTS FOR TODAY."));
                 await this.io.sln();
                 this.player.forest_fights += this.player.kids;
                 if (this.player.forest_fights > 32000) {
@@ -158,18 +170,18 @@ export class RedDragonInn {
                 }
             }
             if (this.player.bank >= 2000000000) {
-                await this.io.lln("`$No interest earned today.  The coins won't fit in the bank!");
+                await this.io.lln(notice("`$No interest earned today.  The coins won't fit in the bank!"));
                 this.player.bank = 2000000000;
             } else {
                 this.player.bank += Math.floor(this.player.bank * this.settings.bank_interest / 100);
                 if (this.player.bank > 2000000000) {
                     this.player.bank = 2000000000;
-                    await this.io.lln("`0Wow! You have a lot of gold!");
+                    await this.io.lln(notice("`0Wow! You have a lot of gold!"));
                 }
             }
         } else {
             this.player.gone = 0;
-            await this.io.lln("`0The townspeople thought you had abandoned them!");
+            await this.io.lln(notice("`0The townspeople thought you had abandoned them!"));
             await this.io.sln();
         }
         if (this.settings.sleep_dragon && origDead === false && (this.player.level > 12 || this.player.exp > 15000000)) {
@@ -220,16 +232,16 @@ export class RedDragonInn {
         }
         // 2/3 chance of high spirits (affects forest combat damage)
         if (random(3) + 1 > 1) {
-            await this.io.lln("`2You are in `0high `2spirits today.");
+            await this.io.lln(notice("`2You are in `0high `2spirits today."));
             this.player.high_spirits = true;
             await this.io.sln();
         } else {
-            await this.io.lln("`2You are in `0low `2spirits today.");
+            await this.io.lln(notice("`2You are in `0low `2spirits today."));
             await this.io.sln();
             this.player.high_spirits = false;
         }
         if (this.player.horse) {
-            await this.io.lln("`)** `%You ready your horse `)**`2");
+            await this.io.lln(notice("`)** `%You ready your horse `)**`2"));
             await this.io.sln();
             // Horse grants +25% forest fights (rounded down)
             this.player.forest_fights += Math.floor(this.player.forest_fights / 4);
@@ -238,9 +250,9 @@ export class RedDragonInn {
             }
         }
         if (this.player.inn) {
-            await this.io.sln("You wake up early, sheathe your weapon, and head down to the bar.");
+            await this.io.sln(notice("You wake up early, sheathe your weapon, and head down to the bar."));
         } else {
-            await this.io.lln("`2You wake up early, strap your `" + (this.player.weapon.includes("`") ? "" : "%") + this.player.weapon + "`2 to your back, and head out to the Town Square, seeking adventure, fame, and honor.", 2);
+            await this.io.lln(notice("`2You wake up early, strap your `" + (this.player.weapon.includes("`") ? "" : "%") + this.player.weapon + "`2 to your back, and head out to the Town Square, seeking adventure, fame, and honor."), 2);
             await this.io.sln();
         }
         // ~3% daily pregnancy chance if laid count exceeds 5x kids (fertility throttle)
@@ -252,7 +264,7 @@ export class RedDragonInn {
         if (this.player.laid > 50) {
             if (random(23) === 13) {
                 await this.io.sln();
-                await this.io.lln("`0** `%YOU FEEL SICK THIS MORNING! `0**");
+                await this.io.lln(notice("`0** `%YOU FEEL SICK THIS MORNING! `0**"));
                 await this.io.sln();
                 this.player.hp = 1;
                 await this.log.logLine("`0" + this.player.name + " `2went to the healers to get cured of `4VD`2!");
@@ -282,6 +294,7 @@ export class RedDragonInn {
                 await this.io.sln();
             }
         }
+        return notices;
     }
 
     async getARoom(): Promise<boolean> {

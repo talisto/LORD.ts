@@ -140,6 +140,7 @@ class Game {
         await this.log.createLog(false);
         // player.time tracks the last day they played; if it matches today
         // they get a limited return session (no wakeUp, can't play if dead)
+        let morning: string[] | undefined;
         const wasDead = this.player.dead || this.player.hp < 1;
         if (this.player.time === this.state.days) {
             this.io.foreground(2);
@@ -158,18 +159,17 @@ class Game {
             }
             await this.io.sln();
         } else {
-            await this.redDragonInn.wakeUp();
+            morning = await this.redDragonInn.wakeUp();
         }
         // Spouse check: "hidden" (sysop-hidden) preserves marriage with a
         // hope message; "deleted" (name === "X") dissolves it and halves charm
         if (this.player.married_to > -1) {
             await this._checkSpouseStatus();
         }
-        // In modern UI mode the terminal is empty at this point (intro screen was
-        // handled as a graphical overlay), so there is nothing for the player to
-        // acknowledge - skip the pre-stats <MORE> prompt.
+        // Modern sessions receive daily notices on the existing stats prompt.
         if (!this.modern) await this.io.moreNoMail();
-        await this.io.showStats(wasDead && !this.player.dead && this.player.hp > 0);
+        const alive = !this.player.dead && this.player.hp > 0;
+        await this.io.showStats(wasDead && alive, alive ? morning : undefined);
         if (this.mail.mailCheck()) {
             await this.io.sln();
             await this.io.lln("`%You have mail today!");

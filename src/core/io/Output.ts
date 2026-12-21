@@ -54,6 +54,7 @@ export class Output {
     curlinenum: number;
     /** Whether the `more` pager is active; set to false to suppress pause prompts. */
     morechk: boolean;
+    private scrollableReport = false;
     /** Right-side padding in columns, used for RIP text window insets. */
     rightPadding: number;
     /** Reference back to the Input instance, wired after construction to break circular deps. */
@@ -255,7 +256,7 @@ export class Output {
                         this.sw(lines[i], indent);
                         this.sw("\r\n");
                         this.curlinenum += 1;
-                        if (this.morechk && this.curlinenum > this.session.rows - 1) {
+                        if (this.morechk && !this.scrollableReport && this.curlinenum > this.session.rows - 1) {
                             await this.moreNoMail();
                             this.curlinenum = 1;
                         }
@@ -268,7 +269,7 @@ export class Output {
         this.sw("\r\n");
         this.curlinenum += 1;
         if (this.morechk) {
-            if (this.curlinenum > this.session.rows - 1) {
+            if (!this.scrollableReport && this.curlinenum > this.session.rows - 1) {
                 await this.moreNoMail();
                 this.curlinenum = 1;
             }
@@ -676,9 +677,21 @@ export class Output {
         }
     }
 
-    async showStats(revived = false): Promise<void> {
-        const spouses = await this.requireIo.withViewOutput(() => this.writeStats());
-        await this.more({ kind: 'character', complete: true, data: { spouses, ...(revived ? { revived } : {}) } });
+    async showStats(revived = false, morning?: string[]): Promise<void> {
+        // A scrollable morning report needs one prompt after all rows. A
+        // terminal page break here would split it before the view is emitted.
+        const spouses = await this.requireIo.withViewOutput(async () => {
+            this.scrollableReport = !!morning?.length && !!this.requireIo.events?.viewsActive;
+            try {
+                return await this.writeStats();
+            } finally {
+                this.scrollableReport = false;
+            }
+        });
+        await this.more({
+            kind: 'character', complete: true,
+            data: { spouses, ...(revived ? { revived } : {}), ...(morning?.length ? { morning } : {}) },
+        });
     }
 
     private async writeStats(): Promise<string[]> {

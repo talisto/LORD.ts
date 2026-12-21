@@ -1,3 +1,4 @@
+import { stripBacktickCodes } from '@lordts/util/Backtick';
 import type { PromptEvent } from '@lordts/core/GameEvents';
 import { TestHarness } from '../harness';
 
@@ -38,6 +39,25 @@ describe('Recovery prompts', () => {
         expect(harness.outputContains('killed')).toBe(true);
         expect(player.on_now).toBe(false);
         expect(player.dead).toBe(true);
+    });
+
+    test('daily notices match the reset and are scoped to one report', async () => {
+        const player = harness.player!;
+        player.clss = 1;
+        player.kids = 2;
+        player.horse = true;
+        player.inn = true;
+        player.gone = 0;
+        const morning = await harness.context.redDragonInn.wakeUp();
+        expect(morning.join(' ')).toContain('Death Knight');
+        expect(stripBacktickCodes(morning.join(' '))).toContain('2 EXTRA FOREST FIGHTS');
+        expect(morning.join(' ')).toContain('You ready your horse');
+        expect(morning.join(' ')).toContain('head down to the bar');
+        harness.queueKeys('\r', '\r');
+        await harness.context.io.output.showStats(false, morning);
+        await harness.context.io.output.showStats();
+        expect(pauses[0].view?.data).toMatchObject({ morning });
+        expect(pauses[1].view?.data).not.toHaveProperty('morning');
     });
 
     test('revival is scoped to the first report and views are opt-in', async () => {
