@@ -154,7 +154,7 @@ describe('IGM', () => {
         fs.writeFileSync(path.join(tmp, 'hints.json'), JSON.stringify({
             version: 1,
             title: 'Hinted Module',
-            portrait: 'img/innkeeper.webp',
+            subjectId: 'innkeeper',
             paragraph: 'A guide waits here.',
             prompts: { battle: { choices: [{ key: 'A', label: 'Strike' }] } },
         }), 'utf8');
@@ -168,7 +168,7 @@ describe('IGM', () => {
         expect(enter?.hints).toMatchObject({
             version: 1,
             title: 'Hinted Module',
-            portrait: 'img/innkeeper.webp',
+            subjectId: 'innkeeper',
             paragraph: 'A guide waits here.',
             prompts: { battle: { choices: [{ key: 'A', label: 'Strike' }] } },
         });

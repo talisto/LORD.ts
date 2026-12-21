@@ -461,9 +461,10 @@ class OnlineBattle {
         this.player.pvp_fights -= 1;
         await this.io.lln("`0" + op.name + " `2draws his " + op.weapon + " for battle!");
         await this.io.sln();
-        const classNames = ['', 'warrior', 'magician', 'thief'];
-        const playerImage = classNames[op.clss] ? `img/rpgui/player/${classNames[op.clss]}-${op.sex.toLowerCase()}-sm.png` : undefined;
-        this.io.events?.emitCombatEncounter({ name: op.name, hp: op.hp, str: op.str, weapon: op.weapon, isPlayer: true, image: playerImage });
+        this.io.events?.emitCombatEncounter({
+            name: op.name, hp: op.hp, str: op.str, weapon: op.weapon, isPlayer: true,
+            classId: op.clss, sex: op.sex,
+        });
         // The response channel returns either an immediate attack marker (`A`)
         // or the first damage payload if the defender struck first.
         if (action[0] === "A") {
@@ -516,9 +517,10 @@ class OnlineBattle {
         this.battleCoordinator.setFightLock(this.player.Record, "IN BATTLE\n");
         this.player.hp = this.player.hp_max;
         this.io.foreground(15);
-        const classNames = ['', 'warrior', 'magician', 'thief'];
-        const playerImage = classNames[oop.clss] ? `img/rpgui/player/${classNames[oop.clss]}-${oop.sex.toLowerCase()}-sm.png` : undefined;
-        this.io.events?.emitCombatEncounter({ name: oop.name, hp: oop.hp, str: oop.str, weapon: oop.weapon, isPlayer: true, image: playerImage });
+        this.io.events?.emitCombatEncounter({
+            name: oop.name, hp: oop.hp, str: oop.str, weapon: oop.weapon, isPlayer: true,
+            classId: oop.clss, sex: oop.sex,
+        });
         if (random(10) < 5) {
             await this.onBattle(oop, true);
         } else {

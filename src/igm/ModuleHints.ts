@@ -15,8 +15,7 @@ const MAX_PARAGRAPH = 480;
 const MAX_PROMPTS = 32;
 const MAX_CHOICES = 16;
 const MAX_FIELD = 80;
-const SAFE_PORTRAIT = /^\/?img\/[A-Za-z0-9_./-]+\.(png|jpe?g|webp)$/i;
-const SAFE_PROMPT_ID = /^[A-Za-z0-9_-]{1,48}$/;
+const SAFE_ID = /^[A-Za-z0-9_-]{1,48}$/;
 
 function cleanText(value: unknown, max: number): string | undefined {
     if (typeof value !== 'string') return undefined;
@@ -35,12 +34,6 @@ function cleanLine(value: unknown, max: number): string | undefined {
     const text = cleanText(value, max);
     if (!text || text.includes('\n')) return undefined;
     return text;
-}
-
-function validPortrait(value: unknown): string | undefined {
-    if (typeof value !== 'string' || value.length > 120) return undefined;
-    if (!SAFE_PORTRAIT.test(value) || value.includes('..')) return undefined;
-    return value.startsWith('/') ? value.slice(1) : value;
 }
 
 function validKey(value: unknown): string | undefined {
@@ -117,7 +110,7 @@ function validatePromptHint(value: unknown): ModulePromptHint | null {
 
 /**
  * Validate a declarative module hint manifest. Hints are pure data: strings,
- * allowlisted local image paths and bounded lists. Unknown fields are ignored;
+ * identifiers and bounded lists. Unknown fields are ignored;
  * any malformed known field rejects the whole manifest so the client falls
  * back to plain Game text controls.
  */
@@ -132,10 +125,9 @@ export function validateModuleHints(value: unknown): ModuleHints | undefined {
         if (!title) return undefined;
         hints.title = title;
     }
-    if (record.portrait !== undefined) {
-        const portrait = validPortrait(record.portrait);
-        if (!portrait) return undefined;
-        hints.portrait = portrait;
+    if (record.subjectId !== undefined) {
+        if (typeof record.subjectId !== 'string' || !SAFE_ID.test(record.subjectId)) return undefined;
+        hints.subjectId = record.subjectId;
     }
     if (record.paragraph !== undefined) {
         const paragraph = cleanText(record.paragraph, MAX_PARAGRAPH);
@@ -148,7 +140,7 @@ export function validateModuleHints(value: unknown): ModuleHints | undefined {
         if (entries.length > MAX_PROMPTS) return undefined;
         const prompts: Record<string, ModulePromptHint> = {};
         for (const [promptId, raw] of entries) {
-            if (!SAFE_PROMPT_ID.test(promptId)) return undefined;
+            if (!SAFE_ID.test(promptId)) return undefined;
             if (promptId === '__proto__' || promptId === 'constructor' || promptId === 'prototype') return undefined;
             const hint = validatePromptHint(raw);
             if (!hint) return undefined;

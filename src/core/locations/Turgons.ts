@@ -199,7 +199,6 @@ export class Turgons {
             hp: op.hp,
             str: op.str,
             weapon: op.weapon,
-            image: op.image,
         });
         await this.battle.fight(op as unknown as Monster, false, false);
         if (this.player.dead) {

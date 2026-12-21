@@ -79,6 +79,58 @@ describe('OnlineBattle', () => {
         });
     });
 
+    describe('player encounter metadata', () => {
+        test('emits player class and sex without UI image paths', async () => {
+            harness = TestHarness.create({
+                playerOverrides: { Record: 10, pvp_fights: 3 },
+            });
+            const opponent = makeDefaultPlayerRecord({
+                name: 'Rival', Record: 1, on_now: true, weapon: 'Sword', clss: 3, sex: 'F',
+            });
+            const encounters: Array<Record<string, unknown>> = [];
+            harness.context.events.on(event => {
+                if (event.category === 'combat' && event.event === 'encounter') encounters.push(event.enemy);
+            });
+            const ob = harness.context.onlineBattle as unknown as {
+                onlineBattle(op: typeof opponent): Promise<void>;
+                obGetResponse(op: typeof opponent): Promise<string>;
+                onBattle(op: typeof opponent, first: boolean): Promise<void>;
+            };
+            jest.spyOn(harness.context.mail, 'mailTo').mockResolvedValue(undefined as never);
+            ob.obGetResponse = jest.fn().mockResolvedValue('A');
+            ob.onBattle = jest.fn().mockResolvedValue(undefined);
+
+            await ob.onlineBattle(opponent);
+
+            expect(encounters[0]).toMatchObject({ isPlayer: true, classId: 3, sex: 'F' });
+            expect(encounters[0]).not.toHaveProperty('image');
+        });
+
+        test('emits defender class and sex when accepting a duel challenge', async () => {
+            harness = TestHarness.create({
+                playerOverrides: { Record: 10, hp: 20, hp_max: 20 },
+            });
+            const opponent = makeDefaultPlayerRecord({
+                name: 'Rival', Record: 1, on_now: true, weapon: 'Sword', clss: 2, sex: 'M',
+            });
+            const encounters: Array<Record<string, unknown>> = [];
+            harness.context.events.on(event => {
+                if (event.category === 'combat' && event.event === 'encounter') encounters.push(event.enemy);
+            });
+            const ob = harness.context.onlineBattle as unknown as {
+                handleOnlineChallenge(op: typeof opponent): Promise<void>;
+                onBattle(op: typeof opponent, first: boolean): Promise<void>;
+            };
+            ob.onBattle = jest.fn().mockResolvedValue(undefined);
+            harness.queueKeys('Y');
+
+            await ob.handleOnlineChallenge(opponent);
+
+            expect(encounters[0]).toMatchObject({ isPlayer: true, classId: 2, sex: 'M' });
+            expect(encounters[0]).not.toHaveProperty('image');
+        });
+    });
+
     describe('challenge and timeout flows', () => {
         test('challenger abort and refusal clean up without spending a fight', async () => {
             harness = TestHarness.create({

@@ -160,7 +160,7 @@ Authors who want a richer Web UI experience can add an optional `hints.json` fil
 {
   "version": 1,
   "title": "The Crystal Caverns",
-  "portrait": "img/portraits/dragon.png",
+  "subjectId": "baby-dragon",
   "paragraph": "A voice echoes from the dark.",
   "prompts": {
     "myigm_confirm": {
@@ -181,7 +181,7 @@ Authors who want a richer Web UI experience can add an optional `hints.json` fil
 }
 ```
 
-- `portrait` is optional and must be a local `img/...` PNG, JPEG or WebP path resolved by the Web UI client. Only include one when that client ships the asset; bundled manifests in this repository omit portraits so `lord-ts` does not depend on a web client's asset tree. URLs and `..` paths are rejected.
+- `subjectId` optionally identifies the subject of the encounter. Use 1 to 48 ASCII letters, digits, underscores or hyphens. Clients may ignore unfamiliar identifiers.
 - `choices` only relabel option keys the module already emitted in its prompt. Hints never create a button for a key the module did not offer.
 - `amount` adds a label, placeholder and help line to a prompt that already uses `inputMode: "number"`; the submitted wire value is unchanged.
 - Limits: 64 KiB file, 80-character title, 480-character paragraphs, 32 prompt entries, 16 choices per prompt and 80-character labels. Unknown fields are ignored. Invalid known fields reject the whole manifest.

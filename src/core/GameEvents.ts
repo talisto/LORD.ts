@@ -51,7 +51,10 @@ export interface CombatEncounterEvent extends GameEventBase {
         weapon: string;
         isDragon?: boolean;
         isPlayer?: boolean;
-        image?: string;
+        /** Player class (1 warrior, 2 magician, 3 thief). */
+        classId?: number;
+        /** Player sex (M/F). */
+        sex?: string;
     };
 }
 
@@ -387,7 +390,7 @@ export interface ModulePromptHint {
 export interface ModuleHints {
     version: 1;
     title?: string;
-    portrait?: string;
+    subjectId?: string;
     paragraph?: string;
     prompts?: Record<string, ModulePromptHint>;
 }

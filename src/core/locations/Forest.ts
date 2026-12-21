@@ -557,7 +557,6 @@ class Forest {
             hp: enemy.hp,
             str: enemy.str,
             weapon: enemy.weapon,
-            image: enemy.image,
         });
         if (this.rip && this.lastrip != "FORFIGHT") await this.io.showRip("FORFIGHT");
         await this.io.sln();

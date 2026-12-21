@@ -271,7 +271,6 @@ export interface TrainerStats {
     need: number;
     gold: number;
     exp: number;
-    image?: string;
     [key: string]: unknown;
 }
 
@@ -284,7 +283,6 @@ export interface MonsterStats {
     death: string;
     gold: number;
     exp: number;
-    image?: string;
     [key: string]: unknown;
 }
 
@@ -438,7 +436,6 @@ export interface Monster {
     is_dragon?: boolean;
     is_arena?: boolean;
     is_forest?: boolean;
-    image?: string;
     // Optional player properties (when pfight=true, op is a LoadedPlayerRecord)
     level?: number;
     sex?: string;

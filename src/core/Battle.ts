@@ -1260,12 +1260,13 @@ class Battle {
         await this.io.sln();
         await this.io.lln("You have encountered " + op.name + "`2!!");
         await this.io.sln();
-        const classNames = ['', 'warrior', 'magician', 'thief'];
-        const playerImage = classNames[op.clss] ? `img/rpgui/player/${classNames[op.clss]}-${op.sex.toLowerCase()}-sm.png` : undefined;
         if (op.hp < op.hp_max) {
             op.hp = op.hp_max;
         }
-        this.io.events?.emitCombatEncounter({ name: op.name, hp: op.hp, str: op.str, weapon: op.weapon, isPlayer: true, image: playerImage });
+        this.io.events?.emitCombatEncounter({
+            name: op.name, hp: op.hp, str: op.str, weapon: op.weapon, isPlayer: true,
+            classId: op.clss, sex: op.sex,
+        });
         mail += await this.fight(op as unknown as Monster, true, false);
         if (this.player.dead) {
             await this._handlePvpAttackerDied(op, mail);

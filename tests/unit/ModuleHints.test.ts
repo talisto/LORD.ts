@@ -6,7 +6,7 @@ import { loadModuleHints, MODULE_HINTS_FILE, validateModuleHints } from '@lordts
 const valid = {
     version: 1,
     title: 'The Crystal Caverns',
-    portrait: 'img/portraits/dragon.png',
+    subjectId: 'baby-dragon',
     paragraph: 'A voice echoes from the dark.',
     prompts: {
         battle: {
@@ -24,13 +24,12 @@ describe('ModuleHints', () => {
     test('validates declarative fields and ignores unknown keys', () => {
         const hints = validateModuleHints({
             ...valid,
-            portrait: '/img/portraits/dragon.png',
             ignored: 'not forwarded',
         });
         expect(hints).toMatchObject({
             version: 1,
             title: 'The Crystal Caverns',
-            portrait: 'img/portraits/dragon.png',
+            subjectId: 'baby-dragon',
             paragraph: 'A voice echoes from the dark.',
         });
         expect('ignored' in (hints || {})).toBe(false);
@@ -38,16 +37,15 @@ describe('ModuleHints', () => {
         expect(validateModuleHints(valid)).toEqual(hints);
     });
 
-    test('rejects unknown versions, unsafe assets, bad keys and oversized values', () => {
+    test('rejects unknown versions, invalid subject IDs, bad keys and oversized values', () => {
         expect(validateModuleHints(null)).toBeUndefined();
         expect(validateModuleHints({ ...valid, version: 2 })).toBeUndefined();
         expect(validateModuleHints({ ...valid, title: 'x'.repeat(81) })).toBeUndefined();
         expect(validateModuleHints({ ...valid, paragraph: 'x'.repeat(481) })).toBeUndefined();
-        for (const portrait of [
-            'https://example.com/a.png', 'img/../secret.png', 'img/x.svg',
-            'img/x.png?x=1', '/etc/passwd', 'img/x.gif',
+        for (const subjectId of [
+            '', null, 3, 'a/b', 'bad key', '..', 'x'.repeat(49),
         ]) {
-            expect(validateModuleHints({ ...valid, portrait })).toBeUndefined();
+            expect(validateModuleHints({ ...valid, subjectId })).toBeUndefined();
         }
         expect(validateModuleHints({ ...valid, prompts: [] })).toBeUndefined();
         expect(validateModuleHints(JSON.parse('{"version":1,"prompts":{"__proto__":{"paragraph":"x"}}}'))).toBeUndefined();
@@ -81,7 +79,6 @@ describe('ModuleHints', () => {
             const hints = loadModuleHints(modulePath);
             expect(hints?.title).toBeTruthy();
             expect(hints?.paragraph).toBeTruthy();
-            expect(hints?.portrait).toBeUndefined();
             expect(Object.keys(hints?.prompts || {}).length).toBeGreaterThan(0);
         }
     });
