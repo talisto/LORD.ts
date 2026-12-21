@@ -299,7 +299,8 @@ export class IO {
 
         // Emit prompt event for GUI
         if (promptId) {
-            this.emitPrompt(promptId, options);
+            if (cfg.view) this.emitPrompt(promptId, options, undefined, undefined, cfg.view);
+            else this.emitPrompt(promptId, options);
         }
 
         // Wait for valid keypress

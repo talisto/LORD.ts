@@ -81,7 +81,7 @@ export class IgmContext {
 
         // Session data
         this._session = session;
-        this._uiMode = { mode: info.rip ? 'rip' : 'ansi', lastScreen: '' };
+        this._uiMode = { mode: info.rip ? 'rip' : (info.modern ? 'modern' : 'ansi'), lastScreen: '' };
         this._user = {
             name: info.handle,
             secondsRemaining: info.timeLeft * 60,

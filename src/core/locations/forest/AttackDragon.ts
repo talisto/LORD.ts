@@ -20,6 +20,7 @@ class AttackDragon {
     ) {}
 
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
+    get modern(): boolean { return this._uiMode.mode === 'modern'; }
 
     // ── Dragon combat ──────────────────────────────────────────────────
 

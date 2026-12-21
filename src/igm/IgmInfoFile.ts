@@ -53,6 +53,8 @@ export interface InfoFileData {
     // ── LORDTS extension (lines 15+) ──
     /** LORDTS protocol version (undefined if not a LORDTS drop file). */
     lordtsVersion?: number;
+    /** Whether the parent session is using the modern graphical UI. */
+    modern?: boolean;
 }
 
 // ── Constants ───────────────────────────────────────────────────────────────
@@ -96,7 +98,7 @@ export function writeInfoFile(dir: string, node: number, data: InfoFileData): vo
 
     // LORDTS extensions (lines 15+)
     const version = data.lordtsVersion ?? LORDTS_PROTOCOL_VERSION;
-    lines.push(`${LORDTS_PREFIX} ${version}`);
+    lines.push(`${LORDTS_PREFIX} ${version}${data.modern ? ' MODERN' : ''}`);
 
     const filePath = path.join(dir, infoFileName(node));
     fs.writeFileSync(filePath, lines.join('\n') + '\n', 'utf8');
@@ -140,6 +142,7 @@ export function readInfoFile(dir: string, node: number): InfoFileData {
         if (extLine && extLine.startsWith(LORDTS_PREFIX)) {
             const parts = extLine.split(' ');
             data.lordtsVersion = parseInt(parts[1], 10) || LORDTS_PROTOCOL_VERSION;
+            data.modern = parts.slice(2).some((part) => part.toUpperCase() === 'MODERN');
         }
     }
 

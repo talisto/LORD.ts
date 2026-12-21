@@ -189,7 +189,7 @@ class LordCavern {
         // \r\n at every 80-column boundary so it renders correctly on terminals
         // that are wider than 80 characters.
         const ansFile = path.join(this.srcDir, 'lordcave.ans');
-        if (fs.existsSync(ansFile)) {
+        if (!this.io.modern && fs.existsSync(ansFile)) {
             const raw = cp437toUnicode(fs.readFileSync(ansFile, 'latin1'));
             for (const line of preprocessAnsi80(raw)) {
                 await this.io.lw(line);

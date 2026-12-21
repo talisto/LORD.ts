@@ -13,7 +13,7 @@ import type Equipment from '../Equipment';
 import type IO from '../io/IO';
 import type Player from '../Player';
 import type { Settings } from '../types';
-import type { PromptViewInput, ShopItemView, ShopViewPhase } from '../GameEvents';
+import type { PromptViewInput, ShopItemView, ShopOfferView, ShopViewPhase } from '../GameEvents';
 
 interface PendingWeaponSale {
     weaponNum: number;
@@ -45,16 +45,17 @@ export class KingArthurs {
 
     get player(): Player { return this._player.value; }
 
-    private shopView(phase: ShopViewPhase, items?: ShopItemView[]): PromptViewInput {
+    private shopView(phase: ShopViewPhase, items?: ShopItemView[], offer?: ShopOfferView): PromptViewInput {
         return {
             kind: 'shop',
-            complete: true,
+            complete: !offer,
             data: {
                 phase,
                 kind: 'weapon',
                 gold: this.player.gold,
                 equipped: this.player.weapon,
                 ...(items ? { items } : {}),
+                ...(offer ? { offer } : {}),
             },
         };
     }
@@ -148,7 +149,12 @@ export class KingArthurs {
             "   Sell it?  [`0N`2] : `%",
             [{ key: 'Y', label: 'Yes' }, { key: 'N', label: 'No' }],
             'sell_weapon_confirm',
-            { defaultKey: 'N', echo: !this.rip && !this.modern, trailingBlank: false }
+            {
+                defaultKey: 'N', echo: !this.rip && !this.modern, trailingBlank: false,
+                view: this.shopView('sell_weapon_confirm', undefined, {
+                    name: this.player.weapon, price, bonus: oldw.num,
+                }),
+            }
         );
         if (ich !== "Y") {
             await this.io.sln();
@@ -238,7 +244,13 @@ export class KingArthurs {
             "  `2Buy it?  [`0N`2] : `%",
             [{ key: 'Y', label: 'Yes' }, { key: 'N', label: 'No' }],
             'buy_weapon_confirm',
-            { defaultKey: 'N', echo: !this.rip && !this.modern, leadingBlank: true, trailingBlank: true }
+            {
+                defaultKey: 'N', echo: !this.rip && !this.modern, leadingBlank: true, trailingBlank: true,
+                view: this.shopView('buy_weapon_confirm', undefined, {
+                    name: neww.name, price, bonus: neww.num,
+                    purchase: { required: need, buyback: isBuyback, occupied: this.player.weapon_num > 0, equippedBonus: oldw.num },
+                }),
+            }
         );
         if (ich === "N") {
             await this.io.lln('`2"`0Fine..You will come back...`2" the man grunts.');
@@ -291,7 +303,7 @@ export class KingArthurs {
             this.io.sclrscr();
             if (!this.player.expert) {
                 this.io.sclrscr();
-                if (!this.rip) await this.io.showTxt("BUYWEP");
+                if (!this.rip && !this.modern) await this.io.showTxt("BUYWEP");
                 await this.displayWeapons();
             }
             await this.io.sln();
@@ -320,7 +332,7 @@ export class KingArthurs {
     async menu(): Promise<void> {
         if (!this.player.expert) {
             if (this.rip) await this.io.showRip("BUYWEP");
-            else await this.io.showTxt("ARTHUR");
+            else if (!this.modern) await this.io.showTxt("ARTHUR");
         }
     }
 
@@ -360,7 +372,7 @@ export class KingArthurs {
                     if (this.rip) await this.io.showRip("ARTHUR3");
                     else {
                         this.io.sclrscr();
-                        await this.io.showTxt("BUYWEP");
+                        if (!this.modern) await this.io.showTxt("BUYWEP");
                     }
                     await this.displayWeapons();
                     break;
@@ -388,8 +400,8 @@ export class KingArthurs {
                 // DIFF ' ' would cycle, but not call prompt()...
                 case "?":
                     if (this.player.expert) {
-                        if (this.rip) await this.io.showTxt("ARTHUR");
-                        else await this.io.showTxt("ARTHUR");
+                        if (this.rip) await this.io.showRip("ARTHUR");
+                        else if (!this.modern) await this.io.showTxt("ARTHUR");
                     }
                     await this.menu();
                     break;

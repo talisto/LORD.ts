@@ -350,7 +350,7 @@ class Player {
                     '  `2You mean "`0' + op.name + '"? `2[`%Y`2] `: ',
                     [{ key: 'Y', label: 'Yes' }, { key: 'N', label: 'No' }],
                     'find_player_confirm',
-                    { defaultKey: 'Y', leadingBlank: true, trailingBlank: false }
+                    { defaultKey: 'Y', leadingBlank: true, trailingBlank: false, showTextInModern: true }
                 );
                 if (ch === "Y") {
                     await this.io.sln();

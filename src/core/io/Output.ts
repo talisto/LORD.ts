@@ -13,8 +13,8 @@ import * as path from 'path';
 import type { SharedFileState } from '@lordts/util/FileUtils';
 import type { IStorage } from '@lordts/storage/IStorage';
 import type FileUtils from '@lordts/util/FileUtils';
-import { attrToAnsi } from '@lordts/util/ANSI';
-import { BACKTICK_FG_MAP } from '@lordts/util/Backtick';
+import { attrToAnsi, RE_ANSI_SEQ } from '@lordts/util/ANSI';
+import { BACKTICK_FG_MAP, stripBacktickCodes } from '@lordts/util/Backtick';
 import {
     DEFAULT_DEATH_KNIGHT_DAMAGE_MULTIPLIER,
     resolveDeathKnightDamageMultiplier,
@@ -23,6 +23,7 @@ import type DailyMaint from '../DailyMaint';
 import type { ISession } from '../types';
 import type IGM from '@lordts/igm/IGM';
 import type IO from './IO';
+import type { PromptViewInput } from '../GameEvents';
 import type Input from './Input';
 import { divider as dividerUtil } from '@lordts/util/Util';
 import type Log from '../Log';
@@ -169,6 +170,16 @@ export class Output {
 
         if (!f.readAll && !f.readln) {
             throw new Error("Unable to open " + fname);
+        }
+
+        // Classic .lrd/.ans files shown through this path are usually ANSI art
+        // (greeting screens, sysop art, 3rd-alt menu art). Never paint those
+        // into the modern web UI.
+        if (this.modern && f.readAll) {
+            const raw = f.readAll() ?? '';
+            if (raw.includes('\x1b') || /[ÛÜ²°±ßÞ\u2500-\u259f]/.test(raw)) {
+                return;
+            }
         }
 
         this.morechk = false;
@@ -419,7 +430,7 @@ export class Output {
         this.morechk = ms;
     }
 
-    async more(): Promise<void> {
+    async more(view?: PromptViewInput): Promise<void> {
         const oa = this.session.attr.value;
 
         // DIFF: There's some weird mail_off and new_game checking here...
@@ -429,7 +440,8 @@ export class Output {
         // Stock LORD persists the player and checks mail at page breaks so the
         // session stays durable even during long read-only screens.
         this.player.put();
-        await this.mail.checkMail();
+        if (view) await this.requireIo.withViewOutput(() => this.mail.checkMail());
+        else await this.mail.checkMail();
 
         // If auto-pagination in sln() fired on the very last line before this
         // call, curlinenum will have been reset to 1 with no new content shown
@@ -439,9 +451,10 @@ export class Output {
             return;
         }
 
-        if (this.rip) await this.lw("<CLICK>");
-        else await this.lw("`2<`0MORE`2>", 2);
-        this.requireIo.emitPrompt('more', [{ key: '\r', label: 'Continue' }]);
+        const marker = () => this.rip ? this.lw("<CLICK>") : this.lw("`2<`0MORE`2>", 2);
+        if (view) await this.requireIo.withViewOutput(marker);
+        else await marker();
+        this.requireIo.emitPrompt('more', [{ key: '\r', label: 'Continue' }], undefined, undefined, view);
         await this.requireIo.getkey();
         if (!this.user.ansiSupported || this.settings.use_fancy_more === false) {
             await this.sln();
@@ -508,6 +521,42 @@ export class Output {
         await this.moreNoMail();
     }
 
+    /**
+     * Plain reference text sections that should still be readable in the
+     * modern web UI. Everything else in the classic text index is a location
+     * screen, menu dump, or ANSI/ASCII art panel that the modern UI replaces
+     * with its own layout and background art.
+     */
+    private isModernTextSection(fname: string): boolean {
+        return fname === 'HINTS' || fname === 'STORY' || fname.startsWith('LEVEL');
+    }
+
+    /**
+     * Several forest/game-over sections are ANSI art with prose embedded in
+     * the artwork. Modern mode keeps the readable prose and drops the art.
+     */
+    private modernArtProse(fname: string): string | null {
+        if (!['OLIVIA', 'TOWER', 'CREEPY', 'WIN', 'FAIRY', 'CHANCE', 'OLDMAN', 'SETH', 'VIOLET', 'LAIRANS'].includes(fname)) return null;
+        const lines = this.txtindex[fname] || [];
+        const text: string[] = [];
+        for (const line of lines) {
+            const plain = stripBacktickCodes(
+                line.replace(RE_ANSI_SEQ, '').replace(/`\./g, '').replace(/[\u2500-\u259f]/g, ' '),
+            )
+                .replace(/\s+/g, ' ')
+                .trim()
+                .replace(/^\.\s*/, '')
+                .replace(/(?:\s+[A-Z])+$/, '');
+            if (!plain || !/[A-Za-z]{2,}/.test(plain)) continue;
+            if (/^<(?:more|click)>/i.test(plain)) continue;
+            if (/^-?\s*Legend\s+of\s+the\s+Red\s+Dragon\b/i.test(plain)) continue;
+            if (/^\([^)]*\)/.test(plain)) continue;
+            if (/^(?:bym|enzo\.iCE)$/i.test(plain)) continue;
+            text.push(plain);
+        }
+        return text.length ? text.join(' ') : null;
+    }
+
     async showTxt(fname: string, more?: boolean): Promise<void> {
         const mc = this.morechk;
 
@@ -516,6 +565,12 @@ export class Output {
         }
 
         if (this.txtindex[fname] === undefined) {
+            return;
+        }
+        if (this.modern && !this.isModernTextSection(fname)) {
+            const prose = this.modernArtProse(fname);
+            if (!prose) return;
+            await this.lln(prose, 0);
             return;
         }
         const lines = this.txtindex[fname];
@@ -533,6 +588,7 @@ export class Output {
     // ── RIP graphics ─────────────────────────────────────────────────────
 
     async showRip(fname: string, update?: boolean): Promise<void> {
+        if (this.modern) return;
         if (update === undefined) update = true;
         if (this.ripindex[fname] === undefined) {
             return;
@@ -616,7 +672,13 @@ export class Output {
     }
 
     async showStats(): Promise<void> {
+        const spouses = await this.requireIo.withViewOutput(() => this.writeStats());
+        await this.more({ kind: 'character', complete: true, data: { spouses } });
+    }
+
+    private async writeStats(): Promise<string[]> {
         let tp: LoadedPlayerRecord | null;
+        const spouses: string[] = [];
 
         this.sclrscr();
         await this.sln();
@@ -662,16 +724,19 @@ export class Output {
         await this.sln();
         await this.state.getState(false);
         if (this.state.married_to_violet === this.player.Record) {
+            spouses.push("Violet");
             await this.lln("`2You are married to `#Violet`2.");
             await this.sln();
         }
         if (this.state.married_to_seth === this.player.Record) {
+            spouses.push("Seth Able");
             await this.lln("`2You are married to `%Seth Able`2.");
             await this.sln();
         }
         if (this.player.married_to !== -1) {
             tp = this.player.playerGet(this.player.married_to);
             if (tp) {
+                spouses.push(tp.name);
                 await this.lln("`2You are married to `%" + tp.name + "`2.");
                 await this.sln();
             }
@@ -744,7 +809,7 @@ export class Output {
             await this.lln("`2You are wearing an `%Amulet of Accuracy`2.");
             await this.sln();
         }
-        await this.more();
+        return spouses;
     }
 
     async announce(): Promise<void> {

@@ -544,7 +544,7 @@ export async function eventTroll(io: IO, player: Player): Promise<void> {
     await io.lln('`%", `7he asks you.');
     await io.lw('`#Well? `%');
     io.emitPrompt('lordcave_troll_answer', [], 'line');
-    const answer = await io.getstr({ max: 30 });
+    const answer = await io.getstr({ len: 30 });
     const answerUp = answer.toUpperCase().trim();
 
     if (answerUp === q.answer) {
@@ -595,7 +595,7 @@ export async function eventRiddler(io: IO, player: Player): Promise<void> {
     await io.lln('`$??  ??  ??  ??  ??  ??  ??  ??  ??  ??  ??  ??  ??  ??  ??  ??  ??');
     await io.lw('`0  Well? `%');
     io.emitPrompt('lordcave_riddler_answer', [], 'line');
-    const answer = await io.getstr({ max: 40 });
+    const answer = await io.getstr({ len: 40 });
     const answerUp = answer.toUpperCase().trim();
 
     if (answerUp === q.answer) {

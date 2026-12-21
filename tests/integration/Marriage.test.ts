@@ -158,6 +158,27 @@ describe('Marriage', () => {
             expect(harness.outputContains('WRITING ROMANTIC MAIL')).toBe(true);
         });
 
+        test('modern romance leaves the suggested line empty for the client field', async () => {
+            harness = TestHarness.create({
+                playerOverrides: { sex: 'M', Record: 0, name: 'TestHero' },
+            });
+            harness.context.uiMode.mode = 'modern';
+            const getstr = jest.spyOn(harness.context.io, 'getstr').mockResolvedValue('I love you so much');
+            harness.rng.queueRandomValues([0]);
+
+            const result = await harness.context.marriage.romance(
+                'Say something: ',
+                ['my sweet love'],
+                ['my sweet love'],
+                5, 'Too short!',
+                '  `2A romantic message arrives!',
+                'F'
+            );
+
+            expect(result).toBe(true);
+            expect(getstr).toHaveBeenCalledWith(expect.objectContaining({ edit: '' }));
+        });
+
         test('returns false when input is too short', async () => {
             harness = TestHarness.create({
                 playerOverrides: { sex: 'M', Record: 0 },

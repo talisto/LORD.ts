@@ -8,7 +8,7 @@
  * DIFF comments.
  */
 
-import { random, prettyInt, cleanStr } from '@lordts/util/Util';
+import { random, prettyInt, cleanStr, dispStr } from '@lordts/util/Util';
 import type FileUtils from '@lordts/util/FileUtils';
 import { File } from '@lordts/util/FileUtils';
 import { resolveDeathKnightDamageMultiplier } from '@lordts/util/Settings';
@@ -202,13 +202,15 @@ class Battle {
         // ~3.3% chance of enemy power move (1 in 30); adds 50% bonus damage.
         // Forest monsters can have power moves disabled via settings.
         const enemyPowerMoveRoll = random(30);
-        if (!(op.is_forest && this.settings.forest_monster_power_moves === false) && enemyPowerMoveRoll === 1) {
+        const powerMove = enemyPowerMoveRoll === 1 && !(op.is_forest && this.settings.forest_monster_power_moves === false);
+        if (powerMove) {
             atk += parseInt(String(atk / 2), 10);
             await this.io.lln("`4** `0" + op.name + "`4 Executes A Power Move **");
             await this.io.sln();
         }
         atk = atk - this.player.def;
         if (atk < 1) {
+            this.io.events?.emitCombatAttack('enemy_attack', op.name, this.player.name, 0, this.player.hp, false, 'miss');
             await this.io.lln("`%** `0" + op.name + "`2 misses you Completely! `%**");
             return;
         }
@@ -229,7 +231,7 @@ class Battle {
             if (this.player.hp < 1) {
                 this.player.dead = true;
             }
-            this.io.events?.emitCombatAttack('enemy_attack', op.name, this.player.name, atk, this.player.hp);
+            this.io.events?.emitCombatAttack('enemy_attack', op.name, this.player.name, atk, this.player.hp, powerMove);
             this.io.foreground(4);
             await this.io.lln(prettyInt(atk) + " `2damage! `4**");
             if (this.player.has_fairy !== undefined && this.player.has_fairy && this.player.dead) {
@@ -493,12 +495,14 @@ class Battle {
         }
         if (atk < 1) {
             await this.io.sln();
+            this.io.events?.emitCombatAttack('player_attack', this.player.name, op.name, 0, op.hp, false, 'miss');
             await this.io.lw("`2You miss `0" + op.name + "`2 completely!", 2);
             await this.io.sln();
             await this.enemyAttack(op, pfight);
             return "";
         }
-        if (c > 9) {
+        const powerMove = c > 9;
+        if (powerMove) {
             atk *= 3;
             await this.io.sln();
             this.io.foreground(15);
@@ -510,7 +514,7 @@ class Battle {
         await this.io.sln();
         await this.io.lln("`2You hit `0" + op.name + "`2 for `0" + prettyInt(atk) + " `2damage!");
         op.hp -= atk;
-        this.io.events?.emitCombatAttack('player_attack', this.player.name, op.name, atk, op.hp);
+        this.io.events?.emitCombatAttack('player_attack', this.player.name, op.name, atk, op.hp, powerMove);
         if (atk > this.player.str && op.hp < 1) {
             await this.io.sln();
             if (!pfight) {
@@ -817,6 +821,7 @@ class Battle {
             await this.io.lln("You imagine yourself being in a different part of the forest, and begin to concentrate.  The next instant you are standing in a cool glade, nowhere near your enemy.  You almost laugh remembering `2" + op.name + "'s`0 befuddled");
             this.player.levelm -= 4;
             this.player.ran_away = true;
+            this.io.events?.emitCombatEnd('flee', op.name);
         }
         if (ch === "H") {
             if (this.player.levelm < 8) {
@@ -1257,10 +1262,10 @@ class Battle {
         await this.io.sln();
         const classNames = ['', 'warrior', 'magician', 'thief'];
         const playerImage = classNames[op.clss] ? `img/rpgui/player/${classNames[op.clss]}-${op.sex.toLowerCase()}-sm.png` : undefined;
-        this.io.events?.emitCombatEncounter({ name: op.name, hp: op.hp, str: op.str, weapon: op.weapon, isPlayer: true, image: playerImage });
         if (op.hp < op.hp_max) {
             op.hp = op.hp_max;
         }
+        this.io.events?.emitCombatEncounter({ name: op.name, hp: op.hp, str: op.str, weapon: op.weapon, isPlayer: true, image: playerImage });
         mail += await this.fight(op as unknown as Monster, true, false);
         if (this.player.dead) {
             await this._handlePvpAttackerDied(op, mail);
@@ -1328,7 +1333,8 @@ class Battle {
         if (this.player.exp >= 2000000000) {
             this.player.exp = 2000000000;
         }
-        await this.io.lln("You receive `%" + prettyInt(goldReceived) + " `2gold, and " + prettyInt(this.player.exp - (tmp)) + " experience!", 0);
+        const expGained = this.player.exp - (tmp);
+        await this.io.lln("You receive `%" + prettyInt(goldReceived) + " `2gold, and " + prettyInt(expGained) + " experience!", 0);
         const gemReward = PvpLootPolicy.resolveGemReward(op.gem, this.settings);
         if (gemReward > 0) {
             tmp = this.player.gem;
@@ -1403,6 +1409,7 @@ class Battle {
             this.player.pvp += 1;
         }
         await this.goodSay(op, "`.`0" + this.player.name + " `2has killed `5" + op.name + "`2!");
+        this.io.events?.emitCombatEnd('victory', op.name, goldReceived, expGained);
         await this.dailyMaint.tournamentCheck();
     }
 
@@ -1629,6 +1636,13 @@ class Battle {
         await this.io.sln();
         await this.io.lln("`2The Red Dragon approaches.");
         await this.io.sln();
+        this.io.events?.emitCombatEncounter({
+            name: dispStr(dragon.name),
+            hp: dragon.hp,
+            str: dragon.str,
+            weapon: dispStr(dragon.weapon),
+            isDragon: true,
+        });
         if (this.rip) await this.io.showRip("FORFIGHT");
         await this.fight(dragon, false, cantRun);
         this.io.foreground(2);
@@ -1700,7 +1714,7 @@ class Battle {
                     "  `2Attack `5" + enemy.name + " `2[`0Y`2] : `%",
                     [{ key: 'Y', label: 'Yes' }, { key: 'N', label: 'No' }],
                     'attack_player_confirm',
-                    { defaultKey: 'Y', leadingBlank: true, trailingBlank: false }
+                    { defaultKey: 'Y', leadingBlank: true, trailingBlank: false, showTextInModern: true }
                 );
                 this.io.foreground(2);
                 if (ch === "Y") {
@@ -1770,7 +1784,7 @@ class Battle {
         this.io.sclrscr();
         if (!this.player.expert) {
             if (this.rip) await this.io.showRip("WAR");
-            else await this.io.showTxt("WAR");
+            else if (!this.modern) await this.io.showTxt("WAR");
         }
         for (;;) {
             if (!this.rip) {
@@ -1800,7 +1814,7 @@ class Battle {
                     return;
                 case "?":
                     if (this.rip) await this.io.showRip("WAR");
-                    else await this.io.showTxt("WAR");
+                    else if (!this.modern) await this.io.showTxt("WAR");
                     break;
                 case "V":
                     await this.io.showStats();

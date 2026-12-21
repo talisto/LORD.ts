@@ -158,7 +158,7 @@ export class Healers {
     async menu(): Promise<boolean> {
         this.io.sclrscr();
         if (this.rip) await this.io.showRip("HEAL");
-        else await this.io.showTxt("HEAL");
+        else if (!this.modern) await this.io.showTxt("HEAL");
         // DIFF: Was just ===
         if (this.player.hp >= this.player.hp_max) {
             if (this.rip) {

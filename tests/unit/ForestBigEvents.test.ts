@@ -241,6 +241,10 @@ describe('Large forest event classes', () => {
 
         await tavern.run();
 
+        expect(io.emitPrompt).toHaveBeenCalledWith('darkcloak_menu', expect.arrayContaining([
+            { key: 'Y', label: 'Your stats' },
+            { key: 'W', label: 'Visit the old man' },
+        ]));
         expect(io.showTxt).toHaveBeenCalledWith('CHANCE');
         expect(io.getstr).toHaveBeenCalled();
         expect(io.emitPrompt).toHaveBeenCalledWith('chance_practice', [], 'line');

@@ -437,7 +437,7 @@ export class RedDragonInn {
                         "  `2Attack `5" + op.name + " `2[`0Y`2] :`0",
                         [{ key: 'Y', label: 'Yes' }, { key: 'N', label: 'No' }],
                         'attack_inn_confirm',
-                        { defaultKey: 'Y', leadingBlank: true, trailingBlank: true }
+                        { defaultKey: 'Y', leadingBlank: true, trailingBlank: true, showTextInModern: true }
                     );
                     if (ch === "N") {
                         if (this.rip) await this.io.showRip("WARINN");
@@ -486,11 +486,11 @@ export class RedDragonInn {
     private async _showBartenderMenu(): Promise<void> {
         if (this.player.level > 11) {
             if (this.rip) await this.io.showRip(this.player.sex === "M" ? "BT1" : "BT1F");
-            else await this.io.showTxt(this.player.sex === "M" ? "BT1" : "BT1F");
+            else if (!this.modern) await this.io.showTxt(this.player.sex === "M" ? "BT1" : "BT1F");
         }
         if (this.player.level < 12) {
             if (this.rip) await this.io.showRip(this.player.sex === "M" ? "BT" : "BTF");
-            else await this.io.showTxt(this.player.sex === "M" ? "BT" : "BTF");
+            else if (!this.modern) await this.io.showTxt(this.player.sex === "M" ? "BT" : "BTF");
         }
     }
 
@@ -724,20 +724,29 @@ export class RedDragonInn {
             await this.io.showRip("BARMAD");
             return;
         }
+        if (!this.rip && this.player.level === 1) {
+            if (!this.modern) {
+                await this.io.sln();
+                await this.io.sln();
+                this.io.foreground(2);
+                await this.io.sln("You find the bartender and ask if he will talk privately with you.");
+                await this.io.sln();
+            }
+            this.io.foreground(5);
+            if (this.modern) await this.io.sln();
+            await this.io.lln("\"I don't recall ever hearing the name `0" + this.player.name + '`5 before!  Get outta my face!"');
+            if (!this.modern) {
+                this.io.foreground(2);
+                await this.io.sln();
+            }
+            return;
+        }
         if (!this.rip && !this.modern) {
             await this.io.sln();
             await this.io.sln();
             this.io.foreground(2);
             await this.io.sln("You find the bartender and ask if he will talk privately with you.");
             await this.io.sln();
-
-            if (this.player.level === 1) {
-                this.io.foreground(5);
-                await this.io.lln("\"I don't recall ever hearing the name `0" + this.player.name + '`5 before!  Get outta my face!"');
-                this.io.foreground(2);
-                await this.io.sln();
-                return;
-            }
         }
 
         await this._showBartenderMenu();

@@ -679,7 +679,8 @@ export class LdyExecutor {
             leadingBlank: false,
             trailingBlank: false,
             echoStyle: 'line',
-            defaultKey: options[0]
+            defaultKey: options[0],
+            showTextInModern: true,
         });
     }
 

@@ -463,6 +463,7 @@ class Game {
     }
 
     private async _showIntroArt(): Promise<void> {
+        if (this.modern) return;
         if (this.rip) {
             await this.io.showRip("INTRO");
             return;

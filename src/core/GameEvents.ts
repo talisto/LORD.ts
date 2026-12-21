@@ -64,6 +64,8 @@ export interface CombatAttackEvent extends GameEventBase {
     defender: string;
     defenderHp: number;
     critical?: boolean;
+    /** A miss leaves HP unchanged. A hit may also deal zero damage. */
+    result?: 'hit' | 'miss';
 }
 
 /** Combat ends. */
@@ -255,7 +257,24 @@ export type ShopViewPhase =
     | 'king_arthurs_menu'
     | 'abduls_armour_menu'
     | 'buy_weapon'
-    | 'buy_armour';
+    | 'buy_armour'
+    | 'buy_weapon_confirm'
+    | 'buy_armour_confirm'
+    | 'sell_weapon_confirm'
+    | 'sell_armour_confirm';
+
+/** The quoted transaction, before the player decides whether to accept it. */
+export interface ShopOfferView {
+    name: string;
+    price: number;
+    bonus: number;
+    purchase?: {
+        required: number;
+        buyback: boolean;
+        occupied: boolean;
+        equippedBonus: number;
+    };
+}
 
 export interface ShopViewData {
     phase: ShopViewPhase;
@@ -263,6 +282,7 @@ export interface ShopViewData {
     gold: number;
     equipped: string;
     items?: ShopItemView[];
+    offer?: ShopOfferView;
 }
 
 export interface ShopPromptView extends PromptViewBase {
@@ -270,7 +290,14 @@ export interface ShopPromptView extends PromptViewBase {
     data: ShopViewData;
 }
 
+/** Identifies the character report and adds relationships resolved for this page. */
+export interface CharacterPromptView extends PromptViewBase {
+    kind: 'character';
+    data: { spouses: string[] };
+}
+
 export type PromptView =
+    | CharacterPromptView
     | BlackjackPromptView
     | DuelPromptView
     | BankPromptView
@@ -279,6 +306,7 @@ export type PromptView =
     | BattlePromptView;
 
 export type PromptViewInput =
+    | Omit<CharacterPromptView, 'version' | 'serial' | 'source'>
     | Omit<BlackjackPromptView, 'version' | 'serial' | 'source'>
     | Omit<DuelPromptView, 'version' | 'serial' | 'source'>
     | Omit<BankPromptView, 'version' | 'serial' | 'source'>
@@ -598,6 +626,7 @@ export class GameEvents {
         damage: number,
         defenderHp: number,
         critical?: boolean,
+        result: 'hit' | 'miss' = 'hit',
     ): void {
         this.emit({
             category: 'combat',
@@ -607,6 +636,7 @@ export class GameEvents {
             damage,
             defenderHp,
             critical,
+            result,
             timestamp: new Date().toISOString(),
         });
     }

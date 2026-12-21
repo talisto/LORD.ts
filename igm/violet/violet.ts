@@ -301,6 +301,7 @@ class Violet {
     }
 
     private async displayAnsiArt(): Promise<void> {
+        if (this.io.modern) return;
         const ansFile = path.join(this.srcDir, 'violet.ans');
         if (fs.existsSync(ansFile)) {
             const raw = cp437toUnicode(fs.readFileSync(ansFile, 'latin1'));

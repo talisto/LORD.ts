@@ -60,6 +60,7 @@ export class Blackjack {
     // ── Lazy-resolved dependencies ───────────────────────────────────────
 
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
+    get modern(): boolean { return this._uiMode.mode === 'modern'; }
     get player(): Player { return this._player.value; }
 
     // ── Game mechanics ────────────────────────────────────────────────
@@ -550,7 +551,7 @@ export class Blackjack {
             this.bet = 0;
             this.io.emitPrompt('blackjack_bet', [], 'number', '200', this.view('blackjack_bet'));
             this.bet = parseInt(
-                (await this.io.getstr({ x: 38, y: 19, len: 8, c: 1, c1: 15, edit: "200", integer: true, inputBox: true, select: true })).trim(),
+                (await this.io.getstr({ x: 38, y: 19, len: 8, c: 1, c1: 15, edit: this.modern ? '' : "200", integer: true, inputBox: true, select: true })).trim(),
                 10,
             );
             if (isNaN(this.bet) || this.bet === 0) {
@@ -1029,7 +1030,7 @@ export class Blackjack {
                     await this.io.sln();
                     await this.io.more();
                     this.io.sclrscr();
-                    await this.io.showTxt("BJTABLE");
+                    if (!this.modern) await this.io.showTxt("BJTABLE");
                     await this.playHand();
                     return;
             }

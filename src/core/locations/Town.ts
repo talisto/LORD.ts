@@ -157,7 +157,6 @@ class Town {
         await this.io.sln();
         this.player.on_now = false;
         this.player.put();
-        this.io.events?.emitSystem('logout', { player: this.player.name });
         if (this.rip) {
             this.io.emitPrompt('rip_continue', [{ key: '\r', label: 'Continue' }]);
             await this.io.getkey();
@@ -245,6 +244,7 @@ class Town {
                     if (await this.igm.handleIgm(oplaces[i - 1])) {
                         throw new GameExitError();
                     }
+                    this.io.events?.emitNavigation('enter', 'town');
                 }
                 await this._otherPlacesMenu(oplaces);
                 await this.mail.checkMail();
@@ -300,7 +300,7 @@ class Town {
                     break;
                 case "?":
                     // DIFF: Couldn't see menu in expert mode before...
-                    if (this.player.expert) {
+                    if (this.player.expert && !this.modern) {
                         await this.io.showTxt("MAIN");
                     }
                     await this.menu();

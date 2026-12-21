@@ -27,6 +27,7 @@ class DarkhorseTavern {
     ) {}
 
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
+    get modern(): boolean { return this._uiMode.mode === 'modern'; }
 
     // ── Tavern scene ────────────────────────────────────────────────────
 
@@ -35,22 +36,22 @@ class DarkhorseTavern {
         let gamesPlayed: number = 0;
 
         if (this.rip) await this.io.showRip("CLOAK");
-        else await this.io.showTxt("CLOAK");
+        else if (!this.modern) await this.io.showTxt("CLOAK");
         do {
             if (!this.rip) {
                 await this.io.sln();
-                await this.io.lln("`0DarkCloak Tavern `2(C,E,T,V,D,G,W,R) (? for menu)");
+                await this.io.lln("`0DarkCloak Tavern `2(C,E,T,Y,D,G,W,R) (? for menu)");
             }
             await this.io.sln();
             await this.io.lw("`2Your command? : ", 2);
             this.io.emitPrompt('darkcloak_menu', [
                 { key: 'C', label: 'Converse' },
-                { key: 'E', label: 'Examine' },
-                { key: 'T', label: 'Talk' },
-                { key: 'V', label: 'View' },
+                { key: 'E', label: 'Examine etchings' },
+                { key: 'T', label: 'Talk to Chance' },
+                { key: 'Y', label: 'Your stats' },
                 { key: 'D', label: 'Daily News' },
                 { key: 'G', label: 'Gamble' },
-                { key: 'W', label: 'Write' },
+                { key: 'W', label: 'Visit the old man' },
                 { key: 'R', label: 'Return' },
             ]);
             dch = (await this.io.getkey()).toUpperCase();
@@ -86,7 +87,7 @@ class DarkhorseTavern {
                     break;
                 case "?":
                     if (this.rip) await this.io.showRip("CLOAK");
-                    else await this.io.showTxt("CLOAK");
+                    else if (!this.modern) await this.io.showTxt("CLOAK");
                     break;
                 case "E":
                     if (this.rip) await this.io.showRip("W1");
@@ -611,8 +612,8 @@ class DarkhorseTavern {
             await this.io.sln();
             await this.io.lw(" `2 Your command? (`0? `2for menu)  [`0R`2] : ");
             this.io.emitPrompt('oldman_menu', [
-                { key: 'V', label: 'View info' },
-                { key: 'E', label: 'Examine' },
+                { key: 'V', label: 'View a description' },
+                { key: 'E', label: 'Edit your description' },
                 { key: '?', label: 'Menu' },
                 { key: 'R', label: 'Return' },
             ]);

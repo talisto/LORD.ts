@@ -410,6 +410,7 @@ class OnlineBattle {
                         this.obSendResp(op, "R");
                         await this.io.sln();
                         await this.io.lln("`2You run like the dickens!  You manage to elude `0" + op.name + "`2!");
+                        this.io.events?.emitCombatEnd('flee', op.name);
                         break outer;
                 }
             }

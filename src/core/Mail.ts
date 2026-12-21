@@ -819,7 +819,7 @@ class Mail {
                     "  `2Say something `0Romantic`2 to " + pronoun + "`2? : `2[`5N`2] `0: ",
                     [{ key: 'Y', label: 'Yes' }, { key: 'N', label: 'No' }],
                     'romantic_confirm',
-                    { defaultKey: 'N', leadingBlank: false, trailingBlank: true }
+                    { defaultKey: 'N', leadingBlank: false, trailingBlank: true, showTextInModern: true }
                 );
                 if (ch === "Y") {
                     const result = await this._sendRomanticMail(op, to);

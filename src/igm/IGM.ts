@@ -115,6 +115,14 @@ class IGM {
                         if (events.isModuleScopeActive(scopeId)) io.emitPrompt(...args);
                     };
                 }
+                if (events && scopeId !== undefined && prop === 'prompt') {
+                    return (
+                        text: string | null,
+                        options: Parameters<IO['prompt']>[1],
+                        promptId?: string,
+                        config?: Parameters<IO['prompt']>[3],
+                    ) => io.prompt(text, options, promptId, { ...config, showTextInModern: true });
+                }
                 const value: unknown = Reflect.get(target, prop);
                 if (typeof value !== 'function') {
                     return value;
@@ -172,6 +180,7 @@ class IGM {
                 ioDriver: 'INTERNAL',
                 registered: 'REGISTERED',
                 cleanMode: ctx.settings.clean_mode ? 'CLEAN MODE ON' : 'CLEAN MODE OFF',
+                modern: ctx.modern,
             };
             writeInfoFile(runtimeDir, nodeNum, infoData);
 

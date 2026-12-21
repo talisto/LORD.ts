@@ -122,6 +122,17 @@ describe('RedDragonInn', () => {
             expect(harness.context.redDragonInn.talkWithBartender).toHaveBeenCalled();
         });
 
+        test('T turns away level 1 players in modern mode', async () => {
+            harness = TestHarness.create({ playerOverrides: { level: 1 } });
+            harness.context.uiMode.mode = 'modern';
+            const emitPrompt = jest.spyOn(harness.context.io, 'emitPrompt');
+
+            await harness.context.redDragonInn.talkWithBartender();
+
+            expect(harness.outputContains("Get outta my face")).toBe(true);
+            expect(emitPrompt).not.toHaveBeenCalledWith('bartender_menu', expect.anything());
+        });
+
         test('F flirts with violet', async () => {
             harness = TestHarness.create();
 

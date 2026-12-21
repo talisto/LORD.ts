@@ -143,7 +143,7 @@ class FreeWorld2 {
 
     private async showAnsiFile(filename: string): Promise<void> {
         const ansFile = path.join(this.srcDir, filename);
-        if (!fs.existsSync(ansFile)) return;
+        if (this.io.modern || !fs.existsSync(ansFile)) return;
         // Preprocess the bundled 80-column ANSI art so wider modern terminals
         // keep the original hard line breaks instead of wrapping unpredictably.
         const raw = cp437toUnicode(fs.readFileSync(ansFile, 'latin1'));

@@ -9,6 +9,9 @@ originally created by Seth Able Robinson.
 
 ### Added
 
+- Shop confirmation prompts can include the actual sale, purchase or buyback price, equipment bonuses and purchase requirements. Merchant dialogue remains part of the response.
+- Player stats include class, sex, skill ranks, uses, companions, children, the accuracy amulet and the current trainer's experience target. The character report identifies its final pause with an optional character prompt view including spouse names.
+- Combat attack events report hits and misses through `result` and mark power moves with `critical`. A miss reports zero damage and unchanged defender HP.
 - WebSocket clients can opt into versioned prompt views (`views=1`) and the Blackjack encounter now sends public hands, totals, wagers and the active split hand without exposing face-down cards; a numeric wager prompt replaces the raw line wait
 - The Bank now sends a `bank` prompt view with exact hand and bank balances, phase and a deposit, withdrawal or refusal receipt including the original result line
 - Healer full-heal events and Forest victory events now report applied rewards and costs after caps instead of nominal values
@@ -26,6 +29,15 @@ originally created by Seth Able Robinson.
 - Parent-owned module scopes now wrap every `IGM.handleIgm` call, emitting enter/exit events, tagging and sandboxing module prompts as `source: 'module'` with presentation views stripped, and dropping late child events after a scope ends
 
 ### Fixed
+
+- Normal game exits now emit a system logout event so the Web UI returns to the login screen instead of presenting the closed socket as a dropped connection. Confirmations for player searches, romantic mail proposals and PvP attacks include their dynamic target text in modern mode.
+- Bank transfers now re-open the bank menu with a transfer receipt or refusal line after any outcome, and Bank prompt views no longer print duplicate balance text above the ledger.
+- Leaving an in-process module from Other Places now emits Town navigation so the Town Square scene and menu restore correctly.
+- Blackjack wagers and romantic message line reads no longer prefill `edit` in modern mode because the client already restores the prompt default, preventing duplicated default text.
+- Red Dragon Inn now turns away level 1 warriors from the bartender menu in modern mode instead of skipping the rejection branch.
+- Modern display mode keeps readable prose from the Olivia, tower, creepy event and game-over ANSI art sections, suppresses RIP art, and accounts mail checks made while opening a complete prompt view.
+- IGM prompts keep their question text visible in modern mode, known IGM line prompts use their server length limits, LordCave answer reads use `len`, Team Lord training hours parse a full submitted number, and Dragon, PvP, Turgon master and Online Duel combat events report the correct encounter, victory, defeat and flee state.
+- The Dark Cloak Tavern menu now advertises Y for stats and describes the etchings, bartender and old man's actions accurately.
 
 - Seth's conversation prompt now advertises the actions handled by the game and omits the seduction option in clean mode.
 

@@ -152,6 +152,18 @@ describe('Blackjack', () => {
     });
 
     describe('run()', () => {
+        test('modern Blackjack bet starts empty because the client restores the default prompt value', async () => {
+            harness = TestHarness.create({ playerOverrides: { gold: 1000 } });
+            harness.context.uiMode.mode = 'modern';
+            const getstr = jest.spyOn(harness.context.io, 'getstr').mockResolvedValue('0');
+            jest.spyOn(harness.context.blackjack as unknown as { wizmore: () => Promise<void> }, 'wizmore')
+                .mockResolvedValue(undefined);
+
+            await (harness.context.blackjack as unknown as { _placeBet: () => Promise<boolean> })._placeBet();
+
+            expect(getstr).toHaveBeenCalledWith(expect.objectContaining({ edit: '', select: true }));
+        });
+
         test('T tells the dwarf to screw off', async () => {
             harness = TestHarness.create();
             harness.session.queueKeys('T', '\r');

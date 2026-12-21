@@ -668,7 +668,7 @@ class Forest {
         }
         if (!this.player.expert) {
             if (this.rip) await this.io.showRip("FOREST");
-            else await this.io.showTxt("FOREST");
+            else if (!this.modern) await this.io.showTxt("FOREST");
             this.io.foreground(2);
             await this.io.sln();
             if (this.rip) {
@@ -1031,7 +1031,7 @@ class Forest {
                 case "?":
                     if (this.player.expert) {
                         if (this.rip) await this.io.showRip("FOREST");
-                        else await this.io.showTxt("FOREST");
+                        else if (!this.modern) await this.io.showTxt("FOREST");
                     }
                     await this.menu();
                     break;

@@ -170,5 +170,35 @@ describe('Output', () => {
             expect(clearSpy).not.toHaveBeenCalled();
             expect(printSpy).toHaveBeenCalledWith('!|1K|*|w0000000000');
         });
+
+        test('modern mode suppresses RIP art', async () => {
+            (output as unknown as { _uiMode: { mode: string } })._uiMode.mode = 'modern';
+            (output as unknown as { _shared: { ripindex: Record<string, string[]> } })._shared.ripindex = {
+                LOGON: ['!|1K|*|w0000000000'],
+            };
+
+            await output.showRip('LOGON');
+
+            expect(printSpy).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('showTxt() in modern mode', () => {
+        test('keeps plain prose from art-only story sections and drops the art', async () => {
+            (output as unknown as { _uiMode: { mode: string } })._uiMode.mode = 'modern';
+            (output as unknown as { _shared: { txtindex: Record<string, string[]> } })._shared.txtindex = {
+                OLIVIA: ['\x1b[1;35m███\x1b[0mYou sit next to the head ███', '<More>'],
+                BANK: ['████ BANK ART ████'],
+            };
+
+            await output.showTxt('OLIVIA');
+            const printed = printSpy.mock.calls.map(call => call[0]).join('');
+            expect(printed).toContain('You sit next to the head');
+            expect(printed).not.toContain('█');
+
+            printSpy.mockClear();
+            await output.showTxt('BANK');
+            expect(printSpy).not.toHaveBeenCalled();
+        });
     });
 });

@@ -17,7 +17,7 @@ import type { Settings, PlayerRecord, UiMode } from '../types';
 
 export class Bank {
     private classList: string[];
-    private pendingResult?: { receipt: BankReceiptView; line: string };
+    private pendingResult?: { receipt: BankReceiptView; lines: string[] };
 
     constructor(
         private io: IO,
@@ -42,7 +42,7 @@ export class Bank {
         return {
             kind: 'bank',
             complete: true,
-            ...(pending ? { lines: [{ role: 'result', text: pending.line }] } : {}),
+            ...(pending ? { lines: pending.lines.map(text => ({ role: 'result' as const, text })) } : {}),
             data: {
                 phase,
                 hand: this.player.gold,
@@ -57,16 +57,17 @@ export class Bank {
         // Bank screens still come from the stock BANK text/RIP assets so the
         // location keeps the original presentation across ANSI and RIP modes.
         if (this.rip) await this.io.showRip("BANK");
-        else await this.io.showTxt("BANK");
+        else if (!this.modern) await this.io.showTxt("BANK");
     }
 
     async prompt(): Promise<void> {
         await this.io.withViewOutput(async () => {
+            if (this.modern) return;
             await this.io.sln();
             await this.io.lw("`2Gold In Hand: `0" + prettyInt(this.player.gold), 2);
             if (this.rip) await this.io.sln();
             await this.io.lln("`2Gold In Bank: `0" + prettyInt(this.player.bank));
-            if (!this.rip && !this.modern) await this.io.lln("`5The Bank `8(W,D,R,T,Q)  (? for menu)");
+            if (!this.rip) await this.io.lln("`5The Bank `8(W,D,R,T,Q)  (? for menu)");
         });
         this.io.emitPrompt('bank_menu', [
             { key: 'W', label: 'Withdraw' },
@@ -197,7 +198,7 @@ export class Bank {
             this.io.events?.emitEconomy('withdraw', amt);
         }
         if (this.rip || this.modern) {
-            this.pendingResult = result;
+            this.pendingResult = { receipt: result.receipt, lines: [result.line] };
             await this.prompt();
         }
     }
@@ -273,17 +274,28 @@ export class Bank {
             this.io.events?.emitEconomy('deposit', amt);
         }
         if (this.rip || this.modern) {
-            this.pendingResult = result;
+            this.pendingResult = { receipt: result.receipt, lines: [result.line] };
+            await this.prompt();
+        }
+    }
+
+    private async finishTransfer(receipt: BankReceiptView, ...lines: string[]): Promise<void> {
+        if (this.rip || this.modern) {
+            this.pendingResult = { receipt, lines };
             await this.prompt();
         }
     }
 
     private async _transfer(): Promise<void> {
         if (!this.settings.transfers_on) {
-            await this.io.sln();
-            await this.io.sln();
-            await this.io.lln("`0I'm sorry, but all of our carriers are on permanent vacation.");
-            await this.io.sln();
+            const line = "I'm sorry, but all of our carriers are on permanent vacation.";
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln();
+                await this.io.lln("`0" + line);
+                await this.io.sln();
+            });
+            await this.finishTransfer({ operation: 'transfer', refused: true }, line);
             return;
         }
         await this.io.withViewOutput(async () => {
@@ -304,21 +316,36 @@ export class Bank {
             amt = 0;
         }
         if (amt === 0) {
-            await this.io.sln();
-            await this.io.sln('"Okay. Maybe some other time."');
+            const line = '"Okay. Maybe some other time."';
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln(line);
+            });
+            await this.finishTransfer({ operation: 'transfer', applied: 0 }, line);
         } else if (amt < 0) {
-            await this.io.sln();
-            await this.io.sln('"Uh...Wouldn\'t that be taking money from his account?!"');
+            const line = '"Uh...Wouldn\'t that be taking money from his account?!"';
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln(line);
+            });
+            await this.finishTransfer({ operation: 'transfer', refused: true }, line);
         } else if (amt > this.player.bank) {
-            await this.io.sln();
-            await this.io.sln("\"I'm afraid you don't have that much in your account, " + (this.player.sex === "M" ? 'sir."' : 'woman."'));
+            const line = "\"I'm afraid you don't have that much in your account, " + (this.player.sex === "M" ? 'sir."' : 'woman."');
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln(line);
+            });
+            await this.finishTransfer({ operation: 'transfer', refused: true }, line);
         } else if (amt > (this.settings.transfer_amount || 0)) {
-            await this.io.sln();
-            await this.io.sln(
+            const line =
                 '"Our messenger will not carry more than ' +
-                    prettyInt(this.settings.transfer_amount || 0) +
-                    ' gold pieces at a time!"',
-            );
+                prettyInt(this.settings.transfer_amount || 0) +
+                ' gold pieces at a time!"';
+            await this.io.withViewOutput(async () => {
+                await this.io.sln();
+                await this.io.sln(line);
+            });
+            await this.finishTransfer({ operation: 'transfer', refused: true }, line);
         } else {
             // Transfer validation layers: daily gold-cap policy,
             // daily courier count, shared-IP abuse checks, then
@@ -331,26 +358,35 @@ export class Bank {
                 this.settings.daily_bank_transfer_gold_cap || 0,
             );
             if (!amountCapCheck.allowed) {
-                await this.io.sln();
-                if (amountCapCheck.remaining > 0) {
-                    await this.io.sln(
-                        '"Our ledgers say you may only send ' +
-                            prettyInt(amountCapCheck.remaining) +
-                            ' more gold today!"',
-                    );
-                } else {
-                    await this.io.sln('"Our ledgers say you have already sent all the gold you may send today."');
-                }
+                const line = amountCapCheck.remaining > 0
+                    ? '"Our ledgers say you may only send ' +
+                        prettyInt(amountCapCheck.remaining) +
+                        ' more gold today!"'
+                    : '"Our ledgers say you have already sent all the gold you may send today."';
+                await this.io.withViewOutput(async () => {
+                    await this.io.sln();
+                    await this.io.sln(line);
+                });
+                await this.finishTransfer({ operation: 'transfer', refused: true }, line);
             } else if ((this.settings.transfers_per_day || 0) > 0 && this.player.transferred_gold >= (this.settings.transfers_per_day || 0)) {
-                await this.io.lln('`0"Very sorry, but all couriers are busy.');
-                await this.io.sln();
+                const line = '"Very sorry, but all couriers are busy.';
+                await this.io.withViewOutput(async () => {
+                    await this.io.lln('`0' + line);
+                    await this.io.sln();
+                });
+                await this.finishTransfer({ operation: 'transfer', refused: true }, line);
             } else {
-                await this.io.sln();
-                await this.io.sln('"And who would you like to send this gold to?"');
+                await this.io.withViewOutput(async () => {
+                    await this.io.sln();
+                    await this.io.sln('"And who would you like to send this gold to?"');
+                });
                 const to = await this.player.findPlayer();
                 if (to === -1 || to === this.player.Record) {
-                    await this.io.sln();
-                    await this.io.sln("Gold Not Sent!");
+                    await this.io.withViewOutput(async () => {
+                        await this.io.sln();
+                        await this.io.sln("Gold Not Sent!");
+                    });
+                    await this.finishTransfer({ operation: 'transfer', refused: true }, "Gold Not Sent!");
                     return;
                 }
                 const op = this.player.playerGet(to) as PlayerRecord | null;
@@ -358,15 +394,29 @@ export class Bank {
                     this.settings.shared_ip_block_bank_transfers === true
                     && PlayerIpHistoryPolicy.havePlayersSharedRecentIp(this.mail.storage, this.player.time, this.player.Record, to, this.settings)
                 ) {
-                    await this.io.sln();
-                    await this.io.sln('That player recently shared your address.');
-                    await this.io.sln('Gold Not Sent!');
+                    await this.io.withViewOutput(async () => {
+                        await this.io.sln();
+                        await this.io.sln('That player recently shared your address.');
+                        await this.io.sln('Gold Not Sent!');
+                    });
+                    await this.finishTransfer(
+                        { operation: 'transfer', refused: true },
+                        'That player recently shared your address.',
+                        'Gold Not Sent!',
+                    );
                     return;
                 }
                 if (this.settings.player_blocking === true && PlayerRelationPolicy.isPlayerBlocked(this.mail.storage, to, this.player.Record)) {
-                    await this.io.sln();
-                    await this.io.sln('That player refuses bank deliveries from you.');
-                    await this.io.sln('Gold Not Sent!');
+                    await this.io.withViewOutput(async () => {
+                        await this.io.sln();
+                        await this.io.sln('That player refuses bank deliveries from you.');
+                        await this.io.sln('Gold Not Sent!');
+                    });
+                    await this.finishTransfer(
+                        { operation: 'transfer', refused: true },
+                        'That player refuses bank deliveries from you.',
+                        'Gold Not Sent!',
+                    );
                     return;
                 }
                 this.player.bank -= amt;
@@ -374,8 +424,11 @@ export class Bank {
                 this.player.put();
                 BankTransferAmountPolicy.recordTransfer(this.mail.storage, this.player.time, this.player.Record, amt);
                 this.io.events?.emitEconomy('transfer', amt, undefined, { to: op?.name || 'Someone' });
-                await this.io.sln();
-                await this.io.lln("Done!  " + (op?.name || "Someone") + " will be notified!");
+                const line = "Done!  " + (op?.name || "Someone") + " will be notified!";
+                await this.io.withViewOutput(async () => {
+                    await this.io.sln();
+                    await this.io.lln(line);
+                });
                 const mline =
                     " \n  `%BANK NOTICE:\n`l\n  `0" +
                     this.player.name +
@@ -384,6 +437,7 @@ export class Bank {
                     " `2gold\n  to your account.\n`b" +
                     amt;
                 await this.mail.mailTo(to, mline);
+                await this.finishTransfer({ operation: 'transfer', applied: amt }, line);
             }
         }
     }

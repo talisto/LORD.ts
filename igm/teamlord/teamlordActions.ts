@@ -258,9 +258,9 @@ class TeamLordActions {
         await io.lw('`2  How many hours of training will you submit him to? (`$' + maxStr + '`0 max`2)`% ');
 
         io.emitPrompt('teamlord_endurance_hours', [], 'number');
-        const chHours = (await io.getkey());
+        const chHours = (await io.getstr({ len: 2 })).trim();
         const hours = parseInt(chHours, 10);
-        await io.lln(chHours);
+        await io.sln();
 
         if (isNaN(hours) || hours < 1 || hours > MAX_ENDURANCE_HOURS) return true;
 
@@ -295,9 +295,9 @@ class TeamLordActions {
         await io.lw('`2  How many hours of training will you submit him to? (`$' + maxStr + '`0 max`2)`% ');
 
         io.emitPrompt('teamlord_strength_hours', [], 'number');
-        const chHours = (await io.getkey());
+        const chHours = (await io.getstr({ len: 2 })).trim();
         const hours = parseInt(chHours, 10);
-        await io.lln(chHours);
+        await io.sln();
 
         if (isNaN(hours) || hours < 1 || hours > MAX_STRENGTH_HOURS) return true;
 

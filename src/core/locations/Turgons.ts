@@ -205,6 +205,7 @@ export class Turgons {
         if (this.player.dead) {
             this.player.dead = false;
             this.player.hp = this.player.hp_max;
+            this.io.events?.emitCombatEnd('defeat', this.requireTrainer.name);
             await this.io.sln();
             await this.io.lln("`0" + this.requireTrainer.name + " `2raises his " + this.requireTrainer.weapon + "`2 to kill you!");
             await this.io.sln();
@@ -243,14 +244,14 @@ export class Turgons {
             await this.player.raiseClass();
             this.player.seen_master = false;
             await this.dailyMaint.tournamentCheck();
+            this.io.events?.emitCombatEnd('victory', this.requireTrainer.name);
         }
-        this.io.events?.emitCombatEnd('victory');
     }
 
     async menu(): Promise<void> {
         this.io.sclrscr();
         if (this.rip) await this.io.showRip("TURGON");
-        else await this.io.showTxt("TURGON");
+        else if (!this.modern) await this.io.showTxt("TURGON");
     }
 
     async prompt(): Promise<boolean> {

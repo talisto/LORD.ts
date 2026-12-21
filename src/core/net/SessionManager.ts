@@ -285,6 +285,18 @@ export class SessionManager {
             strength: p.str,
             defense: p.def,
             charm: p.cha,
+            sex: p.sex,
+            classId: p.clss,
+            ...(p.level >= 1 && p.level <= 11 ? { trainingTarget: ctx.equipment.getTrainer(p.level).need } : {}),
+            children: p.kids,
+            horse: p.horse,
+            fairy: !!p.has_fairy,
+            amulet: p.amulet,
+            skills: [
+                { classId: 1, rank: p.skillw, uses: p.levelw },
+                { classId: 2, rank: p.skillm, uses: p.levelm },
+                { classId: 3, rank: p.skillt, uses: p.levelt },
+            ],
             dead: p.dead,
             playersOnline,
         };
@@ -300,7 +312,6 @@ export class SessionManager {
                 // Inject Enter so the game loop re-renders the current menu in the new mode
                 if (msg.type === 'rip_toggle') {
                     adapter.deliverControlMessage(msg as unknown as Record<string, unknown>);
-                    adapter.deliverKeys('\r');
                     return;
                 }
                 if (msg.type === 'ui_toggle') {
@@ -329,7 +340,9 @@ export class SessionManager {
         } catch (e: unknown) {
             const error = e as Error;
             if (error instanceof GameExitError) {
-                // Normal game exit
+                // Normal game exit; let connected clients show the login state
+                // instead of treating the close as a dropped connection.
+                ctx.events.emitSystem('logout', {});
             } else {
                 Sentry.captureException(error);
                 console.error(`[session] ${username} error:`, error?.message || e);

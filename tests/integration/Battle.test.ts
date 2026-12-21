@@ -5,6 +5,7 @@
  * enemy attacks, fairy save, power moves, beefUp, and utility methods.
  */
 
+import type { CombatAttackEvent } from '@lordts/core/GameEvents';
 import { TestHarness, makeDefaultPlayerRecord } from '../harness';
 import { BankTransferAmountPolicy } from '@lordts/core/BankTransferAmountPolicy';
 import { PlayerIpHistoryPolicy } from '@lordts/core/PlayerIpHistoryPolicy';
@@ -19,6 +20,14 @@ describe('Battle', () => {
     afterEach(() => {
         harness.cleanup();
     });
+
+    function recordAttacks(): CombatAttackEvent[] {
+        const attacks: CombatAttackEvent[] = [];
+        harness.context.events.on(event => {
+            if (event.category === 'combat' && (event.event === 'player_attack' || event.event === 'enemy_attack')) attacks.push(event);
+        });
+        return attacks;
+    }
 
     // Helper to create a weak enemy for easy testing
     function weakEnemy() {
@@ -58,10 +67,13 @@ describe('Battle', () => {
             });
 
             const enemy = weakEnemy();
+            const attacks = recordAttacks();
+            harness.rng.queueRandomValues([0, 0, 9]);
             // Queue A for attack
             harness.queueKeys('A');
             await harness.context.battle.fight(enemy, false, false);
 
+            expect(attacks[0]).toMatchObject({ event: 'player_attack', result: 'hit', critical: true, defenderHp: enemy.hp });
             expect(enemy.hp).toBeLessThan(1);
             expect(harness.player!.dead).toBe(false);
         });
@@ -78,12 +90,16 @@ describe('Battle', () => {
             });
 
             const enemy = strongEnemy();
+            const attacks = recordAttacks();
+            const startingHp = enemy.hp;
+            harness.rng.queueRandomValues([0, 0, 0]);
             // Queue attacks - player will die on first enemy counter
             const keys: string[] = [];
             for (let i = 0; i < 10; i++) keys.push('A');
             harness.queueKeys(...keys);
             await harness.context.battle.fight(enemy, false, false);
 
+            expect(attacks[0]).toMatchObject({ event: 'player_attack', result: 'miss', damage: 0, defenderHp: startingHp });
             expect(harness.player!.dead).toBe(true);
         });
 
@@ -188,10 +204,20 @@ describe('Battle', () => {
                 death: 'dies',
             };
 
+            const attacks = recordAttacks();
             await harness.context.battle.enemyAttack(weakAttacker);
+            expect(attacks[0]).toMatchObject({ event: 'enemy_attack', result: 'miss', damage: 0, defenderHp: 1000 });
 
             // With str=1 and player def=50000, attack should miss
             expect(harness.outputContains('misses')).toBe(true);
+        });
+
+        test('a shield can absorb a hit without a miss', async () => {
+            harness = TestHarness.create({ playerOverrides: { hp: 10, hp_max: 10, def: 0, light_shield: true } });
+            const attacks = recordAttacks();
+            harness.rng.queueRandomValues([0, 0]);
+            await harness.context.battle.enemyAttack({ ...weakEnemy(), str: 2 });
+            expect(attacks[0]).toMatchObject({ event: 'enemy_attack', result: 'hit', damage: 0, defenderHp: 10 });
         });
 
         test('fairy prevents death', async () => {
@@ -283,7 +309,9 @@ describe('Battle', () => {
                 death: 'dies',
             };
 
+            const attacks = recordAttacks();
             await harness.context.battle.enemyAttack(enemy);
+            expect(attacks[0]).toMatchObject({ event: 'enemy_attack', critical: true, result: 'hit', damage: 7 });
 
             expect(harness.outputContains('Executes A Power Move')).toBe(true);
             expect(harness.player!.hp).toBe(93);

@@ -12,7 +12,7 @@ import type Equipment from '../Equipment';
 import type IO from '../io/IO';
 import type Player from '../Player';
 import type { Settings, ArmourStats, UiMode } from '../types';
-import type { PromptViewInput, ShopItemView, ShopViewPhase } from '../GameEvents';
+import type { PromptViewInput, ShopItemView, ShopOfferView, ShopViewPhase } from '../GameEvents';
 
 interface PendingArmourSale {
     armourNum: number;
@@ -44,16 +44,17 @@ export class AbdulsArmour {
 
     get player(): Player { return this._player.value; }
 
-    private shopView(phase: ShopViewPhase, items?: ShopItemView[]): PromptViewInput {
+    private shopView(phase: ShopViewPhase, items?: ShopItemView[], offer?: ShopOfferView): PromptViewInput {
         return {
             kind: 'shop',
-            complete: true,
+            complete: !offer,
             data: {
                 phase,
                 kind: 'armour',
                 gold: this.player.gold,
                 equipped: this.player.arm,
                 ...(items ? { items } : {}),
+                ...(offer ? { offer } : {}),
             },
         };
     }
@@ -145,7 +146,7 @@ export class AbdulsArmour {
         const writeCatalogue = async (): Promise<void> => {
             if (!this.player.expert) {
                 this.io.sclrscr();
-                if (!this.rip) await this.io.showTxt("BUYARM");
+                if (!this.rip && !this.modern) await this.io.showTxt("BUYARM");
                 this.io.background(0);
                 await this.displayArmour();
             }
@@ -204,7 +205,13 @@ export class AbdulsArmour {
                 "   `2Buy it?  [`0N`2] : `%",
                 [{ key: 'Y', label: 'Yes' }, { key: 'N', label: 'No' }],
                 'buy_armour_confirm',
-                { defaultKey: 'N', echo: !this.rip && !this.modern, leadingBlank: true, trailingBlank: true }
+                {
+                    defaultKey: 'N', echo: !this.rip && !this.modern, leadingBlank: true, trailingBlank: true,
+                    view: this.shopView('buy_armour_confirm', undefined, {
+                        name: newa.name, price, bonus: newa.num,
+                        purchase: { required: need, buyback: isBuyback, occupied: this.player.arm_num > 0, equippedBonus: olda.num },
+                    }),
+                }
             );
             if (ich === "N") {
                 await this.io.lln('`2"`0Ok!  No rush!`2" the girl smiles.');
@@ -269,7 +276,12 @@ export class AbdulsArmour {
             "  `2Sell it?  [`0N`2] : `%",
             [{ key: 'Y', label: 'Yes' }, { key: 'N', label: 'No' }],
             'sell_armour_confirm',
-            { defaultKey: 'N', echo: !this.rip && !this.modern, leadingBlank: true, trailingBlank: true }
+            {
+                defaultKey: 'N', echo: !this.rip && !this.modern, leadingBlank: true, trailingBlank: true,
+                view: this.shopView('sell_armour_confirm', undefined, {
+                    name: this.player.arm, price, bonus: olda.num,
+                }),
+            }
         );
         if (ich === "N") {
             await this.io.lln('`2"`0Thats ok.  Your armour probably has sentimental value to you.`2"');
@@ -310,7 +322,7 @@ export class AbdulsArmour {
         this.io.sclrscr();
         if (this.rip) await this.io.showRip("BUYARM");
         else {
-            if (!this.player.expert) {
+            if (!this.modern && !this.player.expert) {
                 await this.io.showTxt("ABDUL");
             }
         }
@@ -345,7 +357,7 @@ export class AbdulsArmour {
                 case "L":
                     this.io.sclrscr();
                     if (this.rip) await this.io.showRip("BUYARM");
-                    else await this.io.showTxt("BUYARM");
+                    else if (!this.modern) await this.io.showTxt("BUYARM");
                     await this.displayArmour();
                     break;
                 case "V":
@@ -373,7 +385,7 @@ export class AbdulsArmour {
                 case "?":
                     if (this.player.expert) {
                         if (this.rip) await this.io.showRip("ABDUL");
-                        else await this.io.showTxt("ABDUL");
+                        else if (!this.modern) await this.io.showTxt("ABDUL");
                     }
                     await this.menu();
                     break;

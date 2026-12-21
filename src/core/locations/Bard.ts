@@ -387,7 +387,7 @@ export class Bard {
 
     private async _sethMenu(): Promise<void> {
         if (this.rip) await this.io.showRip(this.player.sex === "M" ? "HIS~SETH" : "HER~SETH");
-        else await this.io.showTxt(this.player.sex === "M" ? "BARD" : "BARDF");
+        else if (!this.modern) await this.io.showTxt(this.player.sex === "M" ? "BARD" : "BARDF");
     }
 
     // ── Bard scenes ─────────────────────────────────────────────────────

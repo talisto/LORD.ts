@@ -14,6 +14,7 @@ describe('Bank', () => {
                 sln: jest.fn(),
                 lw: jest.fn(),
                 lln: jest.fn(),
+                foreground: jest.fn(),
                 commandPrompt: jest.fn(),
                 getkey: jest.fn(),
                 getstr: jest.fn(),
@@ -107,6 +108,23 @@ describe('Bank', () => {
                 },
             });
             expect(view.data.receipt.applied).toBeUndefined();
+        });
+
+        test('a canceled transfer reopens the bank menu with its result line', async () => {
+            mockContext.uiMode.mode = 'modern';
+            mockContext.settings.transfers_on = true;
+            mockContext.io.getstr.mockResolvedValue('0');
+            await bank._transfer();
+            expect(mockContext.io.emitPrompt.mock.calls.at(-1)?.[0]).toBe('bank_menu');
+            const view = mockContext.io.emitPrompt.mock.calls.at(-1)?.[4];
+            expect(view).toMatchObject({
+                kind: 'bank', complete: true,
+                lines: [{ role: 'result', text: '"Okay. Maybe some other time."' }],
+                data: {
+                    phase: 'bank_menu', hand: 1000, bank: 5000,
+                    receipt: { operation: 'transfer', applied: 0 },
+                },
+            });
         });
     });
 });

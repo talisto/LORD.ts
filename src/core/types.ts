@@ -36,7 +36,7 @@ import type { Turgons } from './locations/Turgons';
 import type Game from './Game';
 import type Player from './Player';
 import type State from './State';
-import type { GameEvents } from './GameEvents';
+import type { GameEvents, PromptViewInput } from './GameEvents';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // Core IO Interface
@@ -65,6 +65,8 @@ export interface GetstrOptions {
 
 /** Configuration for io.prompt() method */
 export interface PromptConfig {
+    /** Optional structured context for this choice, subject to normal view negotiation. */
+    view?: PromptViewInput;
     /** Echo the keypress after receiving it (default: true) */
     echo?: boolean;
     /** How to echo: 'line' for sln(ch, 0), 'char' for sw(ch) (default: 'line') */
@@ -109,6 +111,16 @@ export interface PlayerStats {
     charm: number;
     dead: boolean;
     playersOnline: number;
+    strength?: number;
+    defense?: number;
+    sex?: string;
+    classId?: number;
+    trainingTarget?: number;
+    children?: number;
+    horse?: boolean;
+    fairy?: boolean;
+    amulet?: boolean;
+    skills?: { classId: number; rank: number; uses: number }[];
 }
 
 /**

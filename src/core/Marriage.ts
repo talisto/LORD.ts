@@ -33,6 +33,7 @@ export class Marriage {
     get player(): Player { return this._player.value; }
     get log(): Log { return this._log.value; }
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
+    get modern(): boolean { return this._uiMode.mode === 'modern'; }
     get storage(): IStorage { return this._storage.value; }
 
     // ── Marriage mechanics ───────────────────────────────────────────
@@ -224,7 +225,7 @@ export class Marriage {
         }
 
         this.io.emitPrompt('marriage_flirt', [], 'line', line);
-        line = cleanStr(await this.io.getstr({ x: 0, y: 0, len: 53, c: 1, c1: 15, edit: line }));
+        line = cleanStr(await this.io.getstr({ x: 0, y: 0, len: 53, c: 1, c1: 15, edit: this.modern ? '' : line }));
         await this.io.sln();
         await this.io.sln();
 

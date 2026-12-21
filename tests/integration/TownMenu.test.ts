@@ -160,6 +160,27 @@ describe('Town Menu (Game.town)', () => {
         expect(harness.context.igm.createOtherPlaces).toHaveBeenCalled();
     });
 
+    test('O - exiting an IGM restores town navigation', async () => {
+        harness = TestHarness.create();
+        harness.context.igm.createOtherPlaces = jest.fn().mockReturnValue([
+            { cmdline: 'test', desc: 'Test Place', menu: '1. Test Place' },
+        ]);
+        harness.context.igm.handleIgm = jest.fn().mockImplementation(() => {
+            harness.context.events.emitNavigation('enter', 'sandbar');
+            harness.context.events.emitNavigation('leave', 'sandbar');
+            return false;
+        });
+        const locations: string[] = [];
+        harness.context.events.on(event => {
+            if (event.category === 'navigation') locations.push(event.event + ':' + event.location);
+        });
+        harness.queueKeys('O', '1', 'Q', 'Q', 'Y');
+        await harness.runUntilExit(() => harness.context.game.town.run());
+
+        expect(harness.context.igm.handleIgm).toHaveBeenCalled();
+        expect(locations.lastIndexOf('enter:town')).toBeGreaterThan(locations.indexOf('leave:sandbar'));
+    });
+
     test('X - Toggle expert mode', async () => {
         harness = TestHarness.create();
         harness.player!.expert = false;
