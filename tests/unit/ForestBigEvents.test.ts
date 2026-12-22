@@ -96,6 +96,44 @@ describe('Large forest event classes', () => {
         expect(player.gem).toBe(6);
     });
 
+    test('RescueThePrincess castle choice ignores Enter and waits for a castle key', async () => {
+        const randomSpy = jest.spyOn(Util, 'random');
+        randomSpy.mockReturnValueOnce(0).mockReturnValueOnce(2);
+
+        const io = makeIo(['S', '\r', 'C', '\r']);
+        const player = {
+            horse: false,
+            done_tower: false,
+            sex: 'M',
+            level: 2,
+            cha: 5,
+            exp: 10,
+            laid: 0,
+            gem: 0,
+            name: 'Hero',
+        };
+        let whichCastle = 1;
+        const logLine = jest.fn(async () => {});
+        const rescue = new RescueThePrincess(
+            io as unknown as IO,
+            player as unknown as any,
+            { clean_mode: false } as unknown as any,
+            ['none', 'Castle Coldrake', 'Fortress Liddux', 'Gannon Keep', 'Penyon Manor', "Dema's Lair"] as unknown as any,
+            { logLine } as unknown as any,
+            { tournamentCheck: jest.fn(async () => {}) } as unknown as any,
+            () => whichCastle,
+            (v: number) => {
+                whichCastle = v;
+            },
+        );
+
+        await rescue.run();
+
+        expect(player.done_tower).toBe(true);
+        expect(player.exp).toBeGreaterThan(10);
+        expect(logLine).toHaveBeenCalledWith(expect.stringContaining('saved a princess today!'));
+    });
+
     test('Olivia first encounter sets olivia flag', async () => {
         const io = makeIo(['I', 'A']);
         const player = {
