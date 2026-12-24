@@ -9,7 +9,7 @@
 import { format, prettyInt, spacePad } from '@lordts/util/Util';
 import Lazy from '@lordts/util/Lazy';
 import type Battle from '../Battle';
-import type { TrainerStats, LoadedPlayerRecord, UiMode, Monster } from '../types';
+import type { TrainerStats, LoadedPlayerRecord, UiMode } from '../types';
 import type DailyMaint from '../DailyMaint';
 import type Equipment from '../Equipment';
 import type IO from '../io/IO';
@@ -200,7 +200,7 @@ export class Turgons {
             str: op.str,
             weapon: op.weapon,
         });
-        await this.battle.fight(op as unknown as Monster, false, false);
+        await this.battle.fight(op, false, false);
         if (this.player.dead) {
             this.player.dead = false;
             this.player.hp = this.player.hp_max;

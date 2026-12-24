@@ -334,7 +334,7 @@ export class BinaryRecordFile implements IRecordFile {
 
         // Match RecordFile API: allow reInit() to reset to defaults
         record.reInit = function (this: RecordData): void {
-            setDefaults(this as Record<string, unknown>, self.fieldDefs);
+            setDefaults(this, self.fieldDefs);
         };
 
         // reLoad() reads fresh from disk into this object
@@ -383,7 +383,7 @@ export class BinaryRecordFile implements IRecordFile {
 
         // Provide reInit and reLoad to match RecordFile API
         typedRecord.reInit = function (this: RecordData): void {
-            setDefaults(this as Record<string, unknown>, self.fieldDefs);
+            setDefaults(this, self.fieldDefs);
         };
 
         typedRecord.reLoad = function (this: RecordData): void {

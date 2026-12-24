@@ -79,7 +79,7 @@ export function parseDoor32Sys(filePath: string): DropFileData {
     const lines = readLines(filePath);
     const data = defaultDropFileData(DropFileFormat.Door32Sys);
 
-    data.commType       = safeInt(lines[0], 0) as CommType;
+    data.commType       = safeInt(lines[0], 0);
     data.socketHandle   = safeInt(lines[1], 0);
     data.baudRate       = safeInt(lines[2], 0);
     data.bbsId          = (lines[3] || '').trim();
@@ -92,7 +92,7 @@ export function parseDoor32Sys(filePath: string): DropFileData {
     // Emulation: 0=ASCII, 1=ANSI, 2=Avatar, 3=RIP, 4=Max
     // Avatar, RIP, and Max all have ANSI fallback - treat as ANSI for our purposes
     const emu = safeInt(lines[9], 1);
-    data.emulation = (emu >= 0 && emu <= 4) ? emu as EmulationType : EmulationType.ANSI;
+    data.emulation = (emu >= 0 && emu <= 4) ? emu : EmulationType.ANSI;
 
     data.nodeNumber = safeInt(lines[10], 1);
 
@@ -238,7 +238,7 @@ export function parseDorInfo(filePath: string): DropFileData {
 
     // Line 9: Emulation
     const emu = safeInt(lines[9], 1);
-    data.emulation = (emu >= 0 && emu <= 2) ? emu as EmulationType : EmulationType.ANSI;
+    data.emulation = (emu >= 0 && emu <= 2) ? emu : EmulationType.ANSI;
 
     data.securityLevel = safeInt(lines[10], 0);
     data.timeLeftMinutes = safeInt(lines[11], 60);

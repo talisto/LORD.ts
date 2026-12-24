@@ -156,7 +156,7 @@ export class SessionManager {
         // JSON side-channels (RIP, stats) - only for connections that support JSON
         if (conn.supportsJsonMessages) {
             adapter.setRipHandler?.((msg) => {
-                conn.sendJson(msg as unknown as Record<string, unknown>);
+                conn.sendJson(msg);
             });
 
             adapter.setStatsHandler?.((stats) => {

@@ -1410,7 +1410,8 @@ export class LdyExecutor {
                 }
                 if (val == null) return '';
                 if (typeof val === 'string') return val;
-                return String(val as string | number | boolean);
+                if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+                return '';
             });
         }
 

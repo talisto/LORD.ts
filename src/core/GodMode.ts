@@ -147,7 +147,7 @@ export default class GodMode {
     }
 
     private activeRecord(): Record<string, unknown> | null {
-        return this.player.player as Record<string, unknown> | null;
+        return this.player.player;
     }
 
     private currentValue(fieldName: string): unknown {
