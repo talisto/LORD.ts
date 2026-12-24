@@ -127,7 +127,7 @@ class Rankings {
         if (this.rip) await this.io.showRip("W1");
         await this.io.sln();
         const content = this.generateRankings(true, true, false);
-        await this.io.showBuffer(content, true, true);
+        await this.io.showBuffer(content, true, true, this.modern);
         if (this.rip || this.modern) {
             this.io.emitPrompt('rip_continue', [{ key: '\r', label: 'Continue' }]);
             await this.io.getkey();

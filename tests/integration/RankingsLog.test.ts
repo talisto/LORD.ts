@@ -45,6 +45,30 @@ describe('Rankings', () => {
 
             expect(harness.context.rankings.listPlayers).toHaveBeenCalled();
         });
+
+        test('uses nonstop mode in modern sessions', async () => {
+            harness = TestHarness.create();
+            delete (harness.context.rankings as unknown as Record<string, unknown>).listPlayers;
+            harness.context.rankings.generateRankings = jest.fn().mockReturnValue('Legend - Player Rankings');
+            harness.context.uiMode.mode = 'modern';
+            const showBuffer = harness.context.display.showBuffer as jest.Mock;
+
+            harness.queueKeys('\r');
+            await harness.context.rankings.listPlayers();
+
+            expect(showBuffer).toHaveBeenLastCalledWith('Legend - Player Rankings', true, true, true);
+        });
+
+        test('keeps paging pauses outside modern sessions', async () => {
+            harness = TestHarness.create();
+            delete (harness.context.rankings as unknown as Record<string, unknown>).listPlayers;
+            harness.context.rankings.generateRankings = jest.fn().mockReturnValue('Legend - Player Rankings');
+            const showBuffer = harness.context.display.showBuffer as jest.Mock;
+
+            await harness.context.rankings.listPlayers();
+
+            expect(showBuffer).toHaveBeenLastCalledWith('Legend - Player Rankings', true, true, false);
+        });
     });
 });
 

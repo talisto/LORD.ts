@@ -7,7 +7,7 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
-- Daily News now renders in nonstop mode for modern Web UI sessions, sending the whole log in one page for the client's scrollable reading sheet instead of emitting page-break prompts.
+- Daily News and the Town List Warriors sheet now render in nonstop mode for modern Web UI sessions, sending the whole page for the client's scrollable reading sheet instead of emitting page-break prompts.
 
 - Prompt options can include an optional `backtickLabel`. Other Places supplies the original coloured destination names alongside plain labels.
 
