@@ -88,6 +88,8 @@ export interface PromptOption {
     key: string;
     /** Human-readable label for the button (e.g. 'Attack', 'Forest'). */
     label: string;
+    /** Optional LORD backtick formatting for clients that support coloured labels. */
+    backtickLabel?: string;
 }
 
 /**

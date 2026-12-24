@@ -15,6 +15,20 @@ describe('Town Menu (Game.town)', () => {
         harness.cleanup();
     });
 
+    test('Other Places keeps configured colours alongside plain prompt labels', async () => {
+        harness = TestHarness.create();
+        const { igm, io, game } = harness.context;
+        const desc = "`#Violet`2's `0C`2ottage";
+        jest.mocked(igm.createOtherPlaces).mockReturnValue([{ cmdline: 'violet', desc, menu: '`2(`01`2) ' + desc }]);
+        const prompt = jest.spyOn(io, 'emitPrompt');
+        harness.queueKeys('O', 'Q', 'Q', 'Y');
+        await harness.runUntilExit(() => game.town.run());
+
+        expect(prompt).toHaveBeenCalledWith('other_places', expect.arrayContaining([
+            { key: '1', label: "Violet's Cottage", backtickLabel: desc },
+        ]), undefined);
+    });
+
     test('V - View Stats is invoked', async () => {
         harness = TestHarness.create();
         // V to view stats, then Q + Y to quit

@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Prompt options can include an optional `backtickLabel`. Other Places supplies the original coloured destination names alongside plain labels.
+
 - Shop prompt views now include each stock item's strength or defence bonus and point requirement, plus the player's available strength or defence points excluding the equipped item bonus.
 
 - A blank first line in the announcement composer now cancels the announcement instead of logging an empty one.

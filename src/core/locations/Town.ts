@@ -194,14 +194,18 @@ class Town {
         }
         await this.mail.checkMail();
         const igmsec = new File(this.fileUtils.runtimeFilePath("igmsec.lrd"));
+        const placeOpts: PromptOption[] = oplaces.map(({ desc }, idx) => ({
+            key: String(idx + 1),
+            label: stripBacktickCodes(desc) || `Place ${idx + 1}`,
+            backtickLabel: desc,
+        }));
+        placeOpts.push({ key: 'Q', label: 'Quit' }, { key: '?', label: 'Menu' });
         let ch: string;
         do {
             if (!this.modern) {
                 await this.io.sln();
                 await this.io.lw("`2What's your pleasure? [`0Q`2] (`0? for menu`2) : `%", 2);
             }
-            const placeOpts = oplaces.map((place, idx) => ({ key: String(idx + 1), label: stripBacktickCodes(place.desc) || `Place ${idx + 1}` }));
-            placeOpts.push({ key: 'Q', label: 'Quit' }, { key: '?', label: 'Menu' });
             this.io.emitPrompt('other_places', placeOpts, oplaces.length >= 10 ? 'string' : undefined);
             if (oplaces.length < 10) {
                 ch = (await this.io.getkey()).toUpperCase();
