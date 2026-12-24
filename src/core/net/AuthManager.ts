@@ -226,6 +226,59 @@ export class AuthManager {
         };
     }
 
+    /** Find an account that can receive a password reset email by username or email. */
+    findAccountForPasswordReset(identifier: string): { username: string; email: string } | null {
+        const value = identifier.trim();
+        if (!value) return null;
+
+        if (!value.includes('@')) {
+            const row = this.storage.authGetUser(value);
+            if (!row?.email) return null;
+            return { username: row.username, email: row.email };
+        }
+
+        const normalized = value.toLowerCase();
+        const match = this.storage.authListUsers().find((user) => (
+            typeof user.email === 'string' && user.email.toLowerCase() === normalized
+        ));
+        if (!match?.email) return null;
+        return { username: match.username, email: match.email };
+    }
+
+    /** Set a new password without the current one and sign out existing sessions. */
+    resetPassword(username: string, newPassword: string): AuthMutationResult {
+        if (newPassword.length < 3) {
+            return { ok: false, error: 'Password must be at least 3 characters.' };
+        }
+
+        const row = this.storage.authGetUser(username);
+        if (!row) {
+            return { ok: false, error: 'Account not found.' };
+        }
+
+        const newSalt = crypto.randomBytes(16).toString('hex');
+        const newHash = this.hashPassword(newPassword, newSalt);
+        if (!this.storage.authUpdateUserPassword(username, newHash, newSalt)) {
+            return { ok: false, error: 'Unable to update password.' };
+        }
+
+        for (const session of this.storage.authGetAllSessions()) {
+            if (session.username === username) {
+                this.storage.authDeleteSession(session.token);
+                this.sessions.delete(session.token);
+            }
+        }
+
+        return {
+            ok: true,
+            status: this.getAccountStatus(username) ?? {
+                username,
+                email: row.email ?? null,
+                needsEmail: false,
+            },
+        };
+    }
+
     changePassword(username: string, currentPassword: string, newPassword: string): AuthMutationResult {
         if (newPassword.length < 3) {
             return { ok: false, error: 'Password must be at least 3 characters.' };

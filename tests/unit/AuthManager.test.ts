@@ -108,4 +108,25 @@ describe('AuthManager', () => {
         expect(auth.validateUser('SharedUser', 'oldpw')).toBeNull();
         expect(auth.validateUser('SharedUser', 'newpw')).toBe('SharedUser');
     });
+
+    test('finds accounts for password reset and resets passwords while clearing sessions', () => {
+        const auth = makeAuthManager();
+
+        expect(auth.createUser('ResetUser', 'oldpw', 'reset@example.com')).toBe(true);
+        expect(auth.findAccountForPasswordReset('ResetUser')).toEqual({
+            username: 'ResetUser',
+            email: 'reset@example.com',
+        });
+        expect(auth.findAccountForPasswordReset('RESET@example.com')).toEqual({
+            username: 'ResetUser',
+            email: 'reset@example.com',
+        });
+        expect(auth.findAccountForPasswordReset('missing@example.com')).toBeNull();
+
+        const token = auth.createSession('ResetUser');
+        expect(auth.resetPassword('ResetUser', 'newpw')).toMatchObject({ ok: true });
+        expect(auth.validateUser('ResetUser', 'oldpw')).toBeNull();
+        expect(auth.validateUser('ResetUser', 'newpw')).toBe('ResetUser');
+        expect(auth.validateSession(token)).toBeNull();
+    });
 });
