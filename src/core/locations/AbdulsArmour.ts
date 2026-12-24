@@ -45,6 +45,7 @@ export class AbdulsArmour {
     get player(): Player { return this._player.value; }
 
     private shopView(phase: ShopViewPhase, items?: ShopItemView[], offer?: ShopOfferView): PromptViewInput {
+        const olda = this.equipment.getArmour(this.player.arm_num);
         return {
             kind: 'shop',
             complete: !offer,
@@ -53,6 +54,7 @@ export class AbdulsArmour {
                 kind: 'armour',
                 gold: this.player.gold,
                 equipped: this.player.arm,
+                points: Math.max(0, this.player.def - olda.num),
                 ...(items ? { items } : {}),
                 ...(offer ? { offer } : {}),
             },
@@ -164,7 +166,10 @@ export class AbdulsArmour {
         for (let ai = 1; ai < 16; ai++) {
             const a = this.equipment.getArmour(ai);
             armourOpts.push({ key: String(ai), label: `${a.name} (${prettyInt(a.price)} gold)` });
-            shopItems.push({ key: String(ai), name: a.name, price: a.price });
+            shopItems.push({
+                key: String(ai), name: a.name, price: a.price,
+                bonus: a.num, required: this.defNeeded(ai),
+            });
         }
         armourOpts.push({ key: '0', label: 'Exit' });
         this.io.emitPrompt('buy_armour', armourOpts, 'string', undefined, this.shopView('buy_armour', shopItems));

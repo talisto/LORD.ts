@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Shop prompt views now include each stock item's strength or defence bonus and point requirement, plus the player's available strength or defence points excluding the equipped item bonus.
+
 - AuthManager can look up an account for a password reset by username or email, and reset a password without the current password while invalidating that account's existing sessions.
 
 - Dependencies were refreshed (Sentry 11, nodemailer 11, better-sqlite3 13, ws 8.23, Jest 30, TypeScript 6) and the removed Sentry `sendDefaultPii` option was dropped from initialization. TypeScript 6 lint findings in core, door and storage files were cleaned up.

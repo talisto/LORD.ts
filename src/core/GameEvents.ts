@@ -256,6 +256,10 @@ export interface ShopItemView {
     key: string;
     name: string;
     price: number;
+    /** Strength or defence bonus granted while equipped. */
+    bonus: number;
+    /** Strength or defence points needed to equip the item. */
+    required: number;
 }
 
 export type ShopViewPhase =
@@ -286,6 +290,8 @@ export interface ShopViewData {
     kind: 'weapon' | 'armour';
     gold: number;
     equipped: string;
+    /** Available strength or defence points, excluding the equipped item bonus. */
+    points: number;
     items?: ShopItemView[];
     offer?: ShopOfferView;
 }

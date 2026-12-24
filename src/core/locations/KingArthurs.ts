@@ -46,6 +46,7 @@ export class KingArthurs {
     get player(): Player { return this._player.value; }
 
     private shopView(phase: ShopViewPhase, items?: ShopItemView[], offer?: ShopOfferView): PromptViewInput {
+        const oldw = this.equipment.getWeapon(this.player.weapon_num);
         return {
             kind: 'shop',
             complete: !offer,
@@ -54,6 +55,7 @@ export class KingArthurs {
                 kind: 'weapon',
                 gold: this.player.gold,
                 equipped: this.player.weapon,
+                points: Math.max(0, this.player.str - oldw.num),
                 ...(items ? { items } : {}),
                 ...(offer ? { offer } : {}),
             },
@@ -320,7 +322,10 @@ export class KingArthurs {
         for (let wi = 1; wi < 16; wi++) {
             const w = this.equipment.getWeapon(wi);
             weaponOpts.push({ key: String(wi), label: `${w.name} (${prettyInt(w.price)} gold)` });
-            shopItems.push({ key: String(wi), name: w.name, price: w.price });
+            shopItems.push({
+                key: String(wi), name: w.name, price: w.price,
+                bonus: w.num, required: this.strNeeded(wi),
+            });
         }
         weaponOpts.push({ key: '0', label: 'Exit' });
         this.io.emitPrompt('buy_weapon', weaponOpts, 'string', undefined, this.shopView('buy_weapon', shopItems));
