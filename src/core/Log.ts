@@ -117,7 +117,7 @@ class Log {
         const which = today ? 'today' : 'yesterday';
         const lines = this.storage.getLogLines(which);
         if (lines.length > 0) {
-            await this.io.showBuffer(lines.join('\n'), false, false);
+            await this.io.showBuffer(lines.join('\n'), false, false, this.modern);
         }
     }
 

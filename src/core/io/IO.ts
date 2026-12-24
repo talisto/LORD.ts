@@ -82,8 +82,8 @@ export class IO {
         return this.output.deadScreen(op);
     }
 
-    async showBuffer(buf: string, quote?: boolean, mail?: boolean): Promise<void> {
-        return this.output.showBuffer(buf, quote, mail);
+    async showBuffer(buf: string, quote?: boolean, mail?: boolean, nonstop?: boolean): Promise<void> {
+        return this.output.showBuffer(buf, quote, mail, nonstop);
     }
 
     async showStats(revived = false, morning?: string[]): Promise<void> {

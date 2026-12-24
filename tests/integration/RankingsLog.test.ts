@@ -197,6 +197,27 @@ describe('Log - real implementations', () => {
             expect(harness.outputContains('nothing of importance')).toBe(true);
         });
 
+        test('showLog displays news in nonstop mode only for modern sessions', async () => {
+            harness = createWithMemDb();
+            delete (harness.context.log as unknown as Record<string, unknown>).showLog;
+            harness.context.storage.appendLog('today', '`2  Brave hero did something!');
+
+            harness.queueKeys('C');
+            await harness.context.log.showLog();
+            expect(harness.context.display.showBuffer).toHaveBeenLastCalledWith(
+                expect.stringContaining('Brave hero did something!'), false, false, false,
+            );
+
+            const showBuffer = harness.context.display.showBuffer as jest.Mock;
+            showBuffer.mockClear();
+            harness.context.uiMode.mode = 'modern';
+            harness.queueKeys('C');
+            await harness.context.log.showLog();
+            expect(showBuffer).toHaveBeenLastCalledWith(
+                expect.stringContaining('Brave hero did something!'), false, false, true,
+            );
+        });
+
         test('showLog with T re-shows todays log', async () => {
             harness = createWithMemDb();
 

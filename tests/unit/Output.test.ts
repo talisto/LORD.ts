@@ -183,6 +183,23 @@ describe('Output', () => {
         });
     });
 
+    describe('showBuffer()', () => {
+        test('nonstop prints every line without paging prompts', async () => {
+            const getkey = jest.fn();
+            const emitPrompt = jest.fn();
+            output.io = { getkey, emitPrompt } as never;
+            const lines = Array.from({ length: 40 }, (_, i) => '  Line ' + i);
+
+            await output.showBuffer(lines.join('\n'), false, false, true);
+
+            expect(getkey).not.toHaveBeenCalled();
+            expect(emitPrompt).not.toHaveBeenCalled();
+            const printed = printSpy.mock.calls.map(call => call[0]).join('');
+            expect(printed).toContain('Line 0');
+            expect(printed).toContain('Line 39');
+        });
+    });
+
     describe('showTxt() in modern mode', () => {
         test('keeps plain prose from art-only story sections and drops the art', async () => {
             (output as unknown as { _uiMode: { mode: string } })._uiMode.mode = 'modern';

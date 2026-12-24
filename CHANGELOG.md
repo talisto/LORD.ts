@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Daily News now renders in nonstop mode for modern Web UI sessions, sending the whole log in one page for the client's scrollable reading sheet instead of emitting page-break prompts.
+
 - Prompt options can include an optional `backtickLabel`. Other Places supplies the original coloured destination names alongside plain labels.
 
 - Shop prompt views now include each stock item's strength or defence bonus and point requirement, plus the player's available strength or defence points excluding the equipped item bonus.

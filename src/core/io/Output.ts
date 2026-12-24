@@ -392,10 +392,10 @@ export class Output {
         f.close();
     }
 
-    async showBuffer(buf: string, quote?: boolean, mail?: boolean): Promise<void> {
+    async showBuffer(buf: string, quote?: boolean, mail?: boolean, nonstop = false): Promise<void> {
         let ln: string;
         let lc = 0;
-        let ns = false;
+        let ns = nonstop;
         let ch: string;
         const ms = this.morechk;
 
