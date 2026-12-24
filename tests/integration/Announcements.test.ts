@@ -29,6 +29,21 @@ describe('Announcements', () => {
         expect(harness.outputContains('Announcement Made!')).toBe(true);
     });
 
+    test('a blank first line cancels the announcement without logging it', async () => {
+        harness = TestHarness.create({
+            playerOverrides: { Record: 0, name: 'TestHero' },
+        });
+        unstubAnnouncements(harness);
+        harness.context.settings.announcement_max_lines = 0;
+
+        harness.queueKeys('Y', '');
+        await harness.context.display.announce();
+
+        const lines = harness.context.storage.getLogLines('today');
+        expect(lines.some(line => line.includes('TestHero'))).toBe(false);
+        expect(harness.outputContains('Announcement Made!')).toBe(false);
+    });
+
     test('blocks a player after the daily per-player announcement cap is reached', async () => {
         harness = TestHarness.create({
             playerOverrides: { Record: 0, name: 'TestHero' },

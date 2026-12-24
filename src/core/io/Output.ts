@@ -912,6 +912,9 @@ export class Output {
                 }
             }
         } while (l !== "`%");
+        if (lines === 0) {
+            return;
+        }
         await this.log.logLine(msg);
         AnnouncementPolicy.recordAnnouncement(this.storage, this.state.days, this.player.Record);
         await this.sln();
