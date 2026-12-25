@@ -315,6 +315,12 @@ export interface RecoveryPromptView extends PromptViewBase {
     data: { phase: 'exhausted' | 'defeat' | 'fairy_alert' | 'fairy_release' | 'fairy_heal' };
 }
 
+// The topic identifies the report. All text stays in the normal output stream.
+export interface ReportPromptView extends PromptViewBase {
+    kind: 'report';
+    data: { topic: 'online' | 'marriages' | 'statistics' | 'rankings' };
+}
+
 export interface TavernGamePromptView extends PromptViewBase {
     kind: 'tavern_game';
     data: {
@@ -336,6 +342,7 @@ export function flirtReply(character: FlirtPromptView['data']['character'], acce
 }
 
 export type PromptView =
+    | ReportPromptView
     | FlirtPromptView
     | TavernGamePromptView
     | RecoveryPromptView
@@ -348,6 +355,7 @@ export type PromptView =
     | BattlePromptView;
 
 export type PromptViewInput =
+    | Omit<ReportPromptView, 'version' | 'serial' | 'source'>
     | Omit<FlirtPromptView, 'version' | 'serial' | 'source'>
     | Omit<TavernGamePromptView, 'version' | 'serial' | 'source'>
     | Omit<RecoveryPromptView, 'version' | 'serial' | 'source'>

@@ -7,6 +7,10 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Clients with prompt views can scroll player rankings at the inn, at the opening menu and in Slaughter Other Players. The Slaughter menu identifies ranking output with a report topic.
+
+- Clients that opt into prompt views receive a report topic with the final Continue prompt for the online roster, conjugality list and game statistics. These reports retain the original text and omit intermediate paging for those clients.
+
 - A blank first line in modern mail cancels the draft, including quoted replies. ANSI and RIP retain the configurable default greeting.
 
 - Modern input no longer echoes answers to visible questions or repeats mail and announcement drafts and terminal input markers.

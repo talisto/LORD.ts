@@ -455,7 +455,11 @@ class Game {
         if (rankContent !== null) {
             this.io.sclrscr();
             if (this.rip) await this.io.showRip("W1");
-            await this.io.showBuffer(rankContent, true, true);
+            await this.io.showBuffer(rankContent, true, true, this.io.events?.viewsActive);
+            if (this.io.events?.viewsActive) {
+                this.io.emitPrompt('rip_continue', [{ key: '\r', label: 'Continue' }]);
+                await this.io.getkey();
+            }
             if (this.rip) {
                 await this.io.sln();
                 this.io.emitPrompt('rip_continue', [{ key: '\r', label: 'Continue' }]);

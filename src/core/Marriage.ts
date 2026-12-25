@@ -353,6 +353,10 @@ export class Marriage {
     }
 
     async conjugalityList(): Promise<void> {
+        return this.io.output.showReport('marriages', () => this.writeConjugalityList());
+    }
+
+    private async writeConjugalityList(): Promise<void> {
         let mt;
         let some = false;
         let l = 0;
@@ -397,7 +401,6 @@ export class Marriage {
             await this.io.lln('`%No one is married in this realm.');
         }
         await this.io.sln();
-        await this.io.moreNoMail();
     }
 
     // Called from Output.lw ext case '?' - confirms marriage record linkage

@@ -24,7 +24,7 @@ import type DailyMaint from '../DailyMaint';
 import type { ISession } from '../types';
 import type IGM from '@lordts/igm/IGM';
 import type IO from './IO';
-import type { PromptViewInput } from '../GameEvents';
+import type { PromptViewInput, ReportPromptView } from '../GameEvents';
 import type Input from './Input';
 import { divider as dividerUtil } from '@lordts/util/Util';
 import type Log from '../Log';
@@ -640,7 +640,27 @@ export class Output {
         await this.sln();
     }
 
+    /** Clients with scrollable views can read the entire report at one pause. */
+    async showReport(topic: ReportPromptView['data']['topic'], write: () => Promise<void>): Promise<void> {
+        const previous = this.scrollableReport;
+        try {
+            this.scrollableReport = !!this.requireIo.events?.viewsActive;
+            await write();
+        } finally {
+            this.scrollableReport = previous;
+        }
+        await this.moreNoMail({ kind: 'report', complete: false, data: { topic } });
+    }
+
     async warriorsOnNow(inhello?: boolean, roster?: string[]): Promise<void> {
+        if (this.modern && !inhello) {
+            return this.showReport('online', () => this.writeRoster(false, roster));
+        }
+        await this.writeRoster(inhello, roster);
+        if (this.rip) await this.moreNoMail();
+    }
+
+    private async writeRoster(inhello?: boolean, roster?: string[]): Promise<void> {
         let i: number;
         const on: LoadedPlayerRecord[] = [];
         let where: string | string[];
@@ -676,10 +696,7 @@ export class Output {
                 await this.mail.mailTo(on[i].Record, "`0  " + this.player.name + " `2has entered the realm.");
             }
         }
-        if (this.rip || (this.modern && !inhello)) {
-            await this.sln();
-            await this.moreNoMail();
-        }
+        if (this.rip || (this.modern && !inhello)) await this.sln();
     }
 
     async showStats(revived = false, morning?: string[], returnNotices?: string[]): Promise<void> {
@@ -952,6 +969,10 @@ export class Output {
     }
 
     async showGameStats(): Promise<void> {
+        return this.showReport('statistics', () => this.writeGameStats());
+    }
+
+    private async writeGameStats(): Promise<void> {
         let tmp: number;
 
         await this.state.getState(false);
@@ -1043,7 +1064,6 @@ export class Output {
             await this.lw("SD "); // Anti-camping Dragon attacks
         }
         await this.sln();
-        await this.moreNoMail();
     }
 
     // Outputs text with ` codes (no CRLF)

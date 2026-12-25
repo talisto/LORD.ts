@@ -372,7 +372,7 @@ export class RedDragonInn {
 
         if (this.rip) await this.io.showRip("WARINN");
         this.io.sclrscr();
-        await this.io.showBuffer(this.rankings.generateRankings(true, true, true), true, true);
+        await this.io.showBuffer(this.rankings.generateRankings(true, true, true), true, true, this.io.events?.viewsActive);
         await this.io.sln();
         do {
             await this.io.sln();
@@ -392,7 +392,7 @@ export class RedDragonInn {
             ], true);
             switch (ch) {
                 case "L":
-                    await this.io.showBuffer(this.rankings.generateRankings(true, true, true), true, true);
+                    await this.io.showBuffer(this.rankings.generateRankings(true, true, true), true, true, this.io.events?.viewsActive);
                     break;
                 case "R":
                     this.io.foreground(5);

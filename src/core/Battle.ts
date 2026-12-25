@@ -1789,7 +1789,7 @@ class Battle {
     }
 
     async slaughterOthers(): Promise<void> {
-        let ch: string;
+        let ch = '';
 
         this.io.sclrscr();
         if (!this.player.expert) {
@@ -1813,10 +1813,10 @@ class Battle {
                 { key: 'W', label: 'Write in dirt' },
                 { key: 'R', label: 'Return' },
                 { key: '?', label: 'Menu' },
-            ]);
+            ], undefined, ch === 'L' ? { kind: 'report', complete: false, data: { topic: 'rankings' } } : undefined);
             switch (ch) {
                 case "L":
-                    await this.io.showBuffer(this.rankings.generateRankings(false, true, false), true, true);
+                    await this.io.showBuffer(this.rankings.generateRankings(false, true, false), true, true, this.io.events?.viewsActive);
                     break;
                 case "R":
                 case "Q":
