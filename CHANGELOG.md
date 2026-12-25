@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- The existing forest exhaustion pause now emits the `exhausted` recovery phase for clients using prompt views.
+
 - Login reports include an optional `atInn` flag when the player wakes at the inn.
 
 - Character prompt views can include `returnNotices` to preserve the online roster and same-day login messages across the stats screen clear.

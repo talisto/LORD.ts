@@ -18,6 +18,17 @@ describe('Recovery prompts', () => {
     });
     afterEach(() => harness.cleanup());
 
+    test('exhaustion annotates the original pause and returns to the forest', async () => {
+        harness.player!.forest_fights = 0;
+        harness.queueKeys('L', '\r', 'R');
+        await harness.context.forest.run();
+        expect(pauses).toHaveLength(1);
+        expect(pauses[0].view).toMatchObject({ kind: 'recovery', complete: false, data: { phase: 'exhausted' } });
+        expect(harness.outputContains('You are too tired.')).toBe(true);
+        expect(harness.outputContains('Try again tomorrow.')).toBe(true);
+        expect(harness.player!.forest_fights).toBe(0);
+    });
+
     test('only the loss report is annotated, including when there is no killer', async () => {
         harness.queueKeys('\r', '\r', '\r');
         await harness.context.io.output.deadScreen({ name: 'Wild Boar' });

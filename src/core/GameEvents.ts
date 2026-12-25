@@ -312,7 +312,7 @@ export interface CharacterPromptView extends PromptViewBase {
 /** Identifies the current narrative pause. The prose remains in the output stream. */
 export interface RecoveryPromptView extends PromptViewBase {
     kind: 'recovery';
-    data: { phase: 'defeat' | 'fairy_alert' | 'fairy_release' | 'fairy_heal' };
+    data: { phase: 'exhausted' | 'defeat' | 'fairy_alert' | 'fairy_release' | 'fairy_heal' };
 }
 
 export interface TavernGamePromptView extends PromptViewBase {

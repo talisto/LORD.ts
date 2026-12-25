@@ -996,7 +996,7 @@ class Forest {
                         await this.io.sln();
                         await this.io.sln("Try again tomorrow.");
                         await this.io.sln();
-                        await this.io.more();
+                        await this.io.more({ kind: 'recovery', complete: false, data: { phase: 'exhausted' } });
                     } else {
                         await this.lookToKill();
                         if (this.player.dead) {
