@@ -7,6 +7,10 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Login reports include an optional `atInn` flag when the player wakes at the inn.
+
+- Character prompt views can include `returnNotices` to preserve the online roster and same-day login messages across the stats screen clear.
+
 - Daily News and the Town List Warriors sheet now render in nonstop mode for modern Web UI sessions, sending the whole page for the client's scrollable reading sheet instead of emitting page-break prompts.
 
 - Prompt options can include an optional `backtickLabel`. Other Places supplies the original coloured destination names alongside plain labels.

@@ -640,7 +640,7 @@ export class Output {
         await this.sln();
     }
 
-    async warriorsOnNow(inhello?: boolean): Promise<void> {
+    async warriorsOnNow(inhello?: boolean, roster?: string[]): Promise<void> {
         let i: number;
         const on: LoadedPlayerRecord[] = [];
         let where: string | string[];
@@ -648,7 +648,9 @@ export class Output {
         await this.sln();
         this.foreground(15);
         this.background(0);
-        await this.sln("Warriors in the Realm Now", 23);
+        const heading = "Warriors in the Realm Now";
+        roster?.push("`%" + heading);
+        await this.sln(heading, 23);
         await this.lln(this.divider(0, '`2'), 0);
         this.player.allPlayers().forEach((op: LoadedPlayerRecord) => {
             if (op.name !== "X" && op.on_now) {
@@ -656,17 +658,20 @@ export class Output {
             }
         });
         for (i = 0; i < on.length; i += 1) {
+            let line: string;
             const outLines = this.storage.getPlayerLocation(on[i].Record);
             if (outLines) {
                 where = outLines[0] ?? '';
                 if ((outLines[1] ?? '').length === 0) {
-                    await this.lln("`0" + on[i].name + '`2 is in `0"' + where + '`0".');
+                    line = "`0" + on[i].name + '`2 is in `0"' + where + '`0".';
                 } else {
-                    await this.lln("`0" + on[i].name + '`2 "' + where);
+                    line = "`0" + on[i].name + '`2 "' + where;
                 }
             } else {
-                await this.lln("`0" + spacePad(on[i].name, 25) + "   `2Arrived At`%                   " + on[i].time_on);
+                line = "`0" + spacePad(on[i].name, 25) + "   `2Arrived At`%                   " + on[i].time_on;
             }
+            roster?.push(line);
+            await this.lln(line);
             if (inhello && on[i].Record !== this.player.Record) {
                 await this.mail.mailTo(on[i].Record, "`0  " + this.player.name + " `2has entered the realm.");
             }
@@ -677,11 +682,11 @@ export class Output {
         }
     }
 
-    async showStats(revived = false, morning?: string[]): Promise<void> {
+    async showStats(revived = false, morning?: string[], returnNotices?: string[]): Promise<void> {
         // A scrollable morning report needs one prompt after all rows. A
         // terminal page break here would split it before the view is emitted.
         const spouses = await this.requireIo.withViewOutput(async () => {
-            this.scrollableReport = !!morning?.length && !!this.requireIo.events?.viewsActive;
+            this.scrollableReport = !!(morning?.length || returnNotices?.length) && !!this.requireIo.events?.viewsActive;
             try {
                 return await this.writeStats();
             } finally {
@@ -690,7 +695,12 @@ export class Output {
         });
         await this.more({
             kind: 'character', complete: true,
-            data: { spouses, ...(revived ? { revived } : {}), ...(morning?.length ? { morning } : {}) },
+            data: {
+                spouses, ...(revived ? { revived } : {}),
+                ...(morning?.length ? { morning } : {}),
+                ...(returnNotices?.length ? { returnNotices } : {}),
+                ...(this.player.inn && (morning?.length || returnNotices?.length) ? { atInn: true } : {}),
+            },
         });
     }
 

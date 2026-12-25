@@ -86,16 +86,16 @@ export class IO {
         return this.output.showBuffer(buf, quote, mail, nonstop);
     }
 
-    async showStats(revived = false, morning?: string[]): Promise<void> {
-        return this.output.showStats(revived, morning);
+    async showStats(revived = false, morning?: string[], returnNotices?: string[]): Promise<void> {
+        return this.output.showStats(revived, morning, returnNotices);
     }
 
     async showLooks(op: { sex: string; cha: number }): Promise<void> {
         return this.output.showLooks(op);
     }
 
-    async warriorsOnNow(inhello?: boolean): Promise<void> {
-        return this.output.warriorsOnNow(inhello);
+    async warriorsOnNow(inhello?: boolean, roster?: string[]): Promise<void> {
+        return this.output.warriorsOnNow(inhello, roster);
     }
 
     async showAlone(): Promise<void> {

@@ -135,20 +135,22 @@ class Game {
 
         this.player.time_on = strftime("%I:%M", time());
         this.player.put();
-        await this.io.warriorsOnNow(true);
+        const roster: string[] | undefined = this.io.events?.viewsActive && this.player.time === this.state.days ? [] : undefined;
+        await this.io.warriorsOnNow(true, roster);
         await this.io.sln();
         await this.log.createLog(false);
         // player.time tracks the last day they played; if it matches today
         // they get a limited return session (no wakeUp, can't play if dead)
         let morning: string[] | undefined;
+        let returnNotices: string[] | undefined;
         const wasDead = this.player.dead || this.player.hp < 1;
         if (this.player.time === this.state.days) {
             this.io.foreground(2);
             await this.io.sln();
-            await this.io.sln("You have already been on today.");
-            if (this.player.inn) {
-                await this.io.sln("You wake up early, sheathe your weapon, and head down to the bar.");
-            }
+            const notices = ["You have already been on today."];
+            if (this.player.inn) notices.push("You wake up early, sheathe your weapon, and head down to the bar.");
+            for (const line of notices) await this.io.sln(line);
+            if (roster) returnNotices = [...roster, ...notices.map(line => "`2" + line)];
             if (this.player.dead || this.player.hp < 1) {
                 this.player.dead = true;
                 await this.io.lln(exitText.killed_today);
@@ -169,7 +171,7 @@ class Game {
         // Modern sessions receive daily notices on the existing stats prompt.
         if (!this.modern) await this.io.moreNoMail();
         const alive = !this.player.dead && this.player.hp > 0;
-        await this.io.showStats(wasDead && alive, alive ? morning : undefined);
+        await this.io.showStats(wasDead && alive, alive ? morning : undefined, returnNotices);
         if (this.mail.mailCheck()) {
             await this.io.sln();
             await this.io.lln("`%You have mail today!");
