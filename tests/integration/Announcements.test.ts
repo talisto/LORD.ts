@@ -13,6 +13,17 @@ describe('Announcements', () => {
         s.context.state!.getState = jest.fn();
     }
 
+    test('modern announcements leave the draft and prompt marker to the client', async () => {
+        harness = TestHarness.create({ playerOverrides: { Record: 0 } });
+        harness.context.uiMode.mode = 'modern';
+        const read = jest.spyOn(harness.session, 'getstr');
+        harness.queueKeys('Y', '', '\r');
+        await harness.context.display.announce();
+        expect(read).toHaveBeenCalledWith(expect.objectContaining({ echo: false }));
+        expect(harness.plainOutput).toContain('Enter message now..Blank line quits!');
+        expect(harness.plainOutput).not.toContain('>');
+    });
+
     test('enforces a single announcement line when configured', async () => {
         harness = TestHarness.create({
             playerOverrides: { Record: 0, name: 'TestHero' },

@@ -68,14 +68,52 @@ describe('Mail', () => {
     });
 
     describe('writeMail()', () => {
-        test('blank first line still sends the canned message by default', async () => {
+        test.each(['modern', 'ansi', 'rip'] as const)('visible confirmation in %s preserves the question and mode-specific echo', async mode => {
+            harness = TestHarness.create();
+            harness.context.uiMode.mode = mode;
+            harness.queueKeys('y');
+            const choice = await harness.context.io.prompt('Confirm?', [{ key: 'Y', label: 'Yes' }],
+                'find_player_confirm', { showTextInModern: true, leadingBlank: false });
+            expect(choice).toBe('Y');
+            expect(harness.plainOutput.trim()).toBe(mode === 'modern' ? 'Confirm?' : 'Confirm?Y');
+        });
+
+        test('modern mail shows the quote but never echoes the editor or draft', async () => {
+            harness = TestHarness.create({ playerOverrides: { Record: 0 } });
+            harness.context.uiMode.mode = 'modern';
+            harness.context.storage.appendQuoteLine(0, '`% Y');
+            harness.queueString('secretX\x08!\r\r\r');
+            await writeMailDirect(harness)(1, true);
+            expect(harness.plainOutput).toContain('Enter message now..Blank line quits!');
+            expect(harness.plainOutput).toContain('>Y');
+            expect(harness.plainOutput).not.toMatch(/^[ \t]*>[ \t]*\r?$/m);
+            expect(harness.plainOutput).not.toContain('secret');
+            expect(harness.context.storage.getMail(1).some(line => line.includes('secret!'))).toBe(true);
+        });
+
+        test.each([false, true])('modern empty draft cancels without sending (quoted: %s)', async quote => {
+            harness = TestHarness.create({ playerOverrides: { Record: 0 } });
+            harness.context.uiMode.mode = 'modern';
+            harness.context.settings.blank_mail_sends_default_message = true;
+            harness.context.storage.deleteMail(1);
+            if (quote) harness.context.storage.appendQuoteLine(0, '`% Original message');
+            harness.queueKeys('\r', '\r');
+            await writeMailDirect(harness)(1, quote);
+            expect(harness.context.storage.getMail(1)).toHaveLength(0);
+            expect(harness.context.storage.getQuoteBuffer(0)).toHaveLength(0);
+            expect(harness.outputContains('Mail cancelled.')).toBe(true);
+            expect(harness.outputContains('Mail sent!')).toBe(false);
+        });
+
+        test.each(['ansi', 'rip'] as const)('blank first line still sends the canned message by default in %s', async mode => {
             harness = TestHarness.create({
                 playerOverrides: { Record: 0 },
             });
             harness.context.storage.deleteMail(1);
+            harness.context.uiMode.mode = mode;
             harness.rng.queueRandomValues([0]);
 
-            harness.queueKeys('\r');
+            harness.queueKeys('\r', '\r');
             await writeMailDirect(harness)(1);
 
             const mail = harness.context.storage.getMail(1);

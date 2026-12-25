@@ -7,6 +7,10 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- A blank first line in modern mail cancels the draft, including quoted replies. ANSI and RIP retain the configurable default greeting.
+
+- Modern input no longer echoes answers to visible questions or repeats mail and announcement drafts and terminal input markers.
+
 - The existing forest exhaustion pause now emits the `exhausted` recovery phase for clients using prompt views.
 
 - Login reports include an optional `atInn` flag when the player wakes at the inn.

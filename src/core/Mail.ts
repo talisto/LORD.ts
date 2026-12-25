@@ -500,17 +500,19 @@ class Mail {
         do {
             l = wrap;
             wrap = "";
-            await this.io.sln();
-            this.io.foreground(2);
-            this.io.sw(" >");
-            this.io.foreground(15);
-            this.io.sw(l);
+            if (!this.modern) {
+                await this.io.sln();
+                this.io.foreground(2);
+                this.io.sw(" >");
+                this.io.foreground(15);
+                this.io.sw(l);
+            }
             do {
                 ch = await this.io.getkey();
-                this.io.sw(ch);
+                if (!this.modern) this.io.sw(ch);
                 if (ch === "\x08") {
                     l = l.slice(0, -1);
-                    this.io.sw(" \x08");
+                    if (!this.modern) this.io.sw(" \x08");
                 } else if (ch !== "\x1b") {
                     if (ch !== "\r") {
                         l += ch;
@@ -520,15 +522,18 @@ class Mail {
                         if (t !== -1) {
                             wrap = l.slice(t + 1);
                             l = l.slice(0, t);
-                            this.io.sw(bs.substr(0, wrap.length));
-                            this.io.sw(ws.substr(0, wrap.length));
+                            if (!this.modern) {
+                                this.io.sw(bs.substr(0, wrap.length));
+                                this.io.sw(ws.substr(0, wrap.length));
+                            }
                         }
                         ch = "\r";
                     }
                 }
             } while (ch !== "\r");
             if (l.length === 0 && lines === 0) {
-                if (this.settings.blank_mail_sends_default_message === false) {
+                // Modern editors use an empty first line to discard the entire draft, including quotes.
+                if (this.modern || this.settings.blank_mail_sends_default_message === false) {
                     await this.io.sln();
                     await this.io.sln('Mail cancelled.');
                     if (this.rip || this.modern) {

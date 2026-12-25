@@ -69,7 +69,7 @@ export interface GetstrOptions {
 export interface PromptConfig {
     /** Optional structured context for this choice, subject to normal view negotiation. */
     view?: PromptViewInput;
-    /** Echo the keypress after receiving it (default: true) */
+    /** Echo the keypress in ANSI and RIP modes (default: true) */
     echo?: boolean;
     /** How to echo: 'line' for sln(ch, 0), 'char' for sw(ch) (default: 'line') */
     echoStyle?: 'line' | 'char';
@@ -375,6 +375,7 @@ export interface Settings {
     forest_monster_power_moves?: boolean;
     bar_npc_chatter_probability?: number;
     sleep_dragon: boolean;
+    /** ANSI and RIP only. A blank first line always cancels in modern mode. */
     blank_mail_sends_default_message?: boolean;
     player_blocking?: boolean;
     announcement_max_lines?: number;

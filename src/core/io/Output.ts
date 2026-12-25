@@ -912,8 +912,8 @@ export class Output {
         await this.sln("Enter message now..Blank line quits!");
         this.requireIo.emitPrompt('write_announcement', [], 'text');
         do {
-            await this.lw(" `2>`% ");
-            l = "`%" + cleanStr(await this.session.getstr({ len: maxCharsPerLine }));
+            if (!this.modern) await this.lw(" `2>`% ");
+            l = "`%" + cleanStr(await this.session.getstr({ len: maxCharsPerLine, echo: !this.modern }));
             if (l !== "`%") {
                 msg = msg + "\n" + l;
                 lines += 1;

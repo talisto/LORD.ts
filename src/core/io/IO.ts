@@ -272,21 +272,19 @@ export class IO {
             ...config
         };
 
-        // In UI mode, suppress terminal prompt text and echo - the graphical
-        // overlay handles display via the emitted prompt event below.
-        // showTextInModern overrides this so inline dialogues remain readable.
-        const suppress = this.input.modern && !cfg.showTextInModern;
+        // Inline dialogue may need the question even when the client owns input.
+        const showQuestion = !this.input.modern || cfg.showTextInModern;
 
         // Build valid keys set (uppercase)
         const validKeys = new Set(options.map(o => o.key.toUpperCase()));
 
         // Leading blank line
-        if (cfg.leadingBlank && !suppress) {
+        if (cfg.leadingBlank && showQuestion) {
             await this.sln();
         }
 
         // Print prompt text (or auto-generate)
-        if (!suppress) {
+        if (showQuestion) {
             const promptText = text ?? this.generatePromptText(options);
             if (promptText) {
                 if (cfg.rawText) {
@@ -330,7 +328,7 @@ export class IO {
         }
 
         // Echo the keypress
-        if (cfg.echo && !suppress) {
+        if (cfg.echo && !this.input.modern) {
             if (cfg.echoStyle === 'char') {
                 this.sw(ch);
             } else {
@@ -339,7 +337,7 @@ export class IO {
         }
 
         // Trailing blank line
-        if (cfg.trailingBlank && !suppress) {
+        if (cfg.trailingBlank && !this.input.modern) {
             await this.sln();
         }
 
