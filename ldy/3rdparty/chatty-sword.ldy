@@ -36,6 +36,10 @@
 @writeln   `2(`0I`2) Ignore it and walk away
 @writeln   `2(`0K`2) Kick the stump - see what happens
 @writeln
+; @choice-label P Pull the sword out
+; @choice-label T Talk to the sword
+; @choice-label I Ignore it and walk away
+; @choice-label K Kick the stump
 @choice PTIK   `0What do you do? [`0PTIK`2]
 @case response 1
 P: @goto SWORD_PULL
@@ -67,6 +71,9 @@ K: @goto SWORD_KICK
   @writeln   `2(`0S`2) Sell it - it's worth something, surely
   @writeln   `2(`0D`2) Drop it - this thing is going to be SO annoying
   @writeln
+  ; @choice-label K Keep the sword
+  ; @choice-label S Sell the sword
+  ; @choice-label D Drop the sword
   @choice KSD   `0[`0KSD`2]
   @case response 2
   K: @begin
@@ -125,6 +132,8 @@ K: @goto SWORD_KICK
       @writeln   `2(`0Y`2) Sell it!
       @writeln   `2(`0N`2) Keep it after all
       @writeln
+      ; @choice-label Y Sell the sword
+      ; @choice-label N Keep it after all
       @choice YN   `0[`0YN`2]
       @case response 4
       Y: @begin
@@ -229,6 +238,9 @@ K: @goto SWORD_KICK
 @writeln   `2(`0C`2) Comfort it - tell it everything will be okay
 @writeln   `2(`0L`2) Leave before this gets more emotional
 @writeln
+; @choice-label P Pull the sword out
+; @choice-label C Comfort the sword
+; @choice-label L Leave the sword
 @choice PCL   `0[`0PCL`2]
 @case response 3
 P: @begin

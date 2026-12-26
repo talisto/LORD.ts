@@ -36,6 +36,10 @@
 @writeln   `2(`0O`2) Offer tribute and beg passage
 @writeln   `2(`0F`2) RUN!
 @writeln
+; @choice-label C Fight the Guardian
+; @choice-label R Accept a riddle
+; @choice-label O Offer tribute
+; @choice-label F Run away
 @choice CROF   `0Your choice? [`0CROF`2]
 @case response 1
 C: @goto GUARDIAN_COMBAT
@@ -373,6 +377,9 @@ F: @goto GUARDIAN_FLEE
 @writeln   `2(`0M`2) Offer a gem
 @writeln   `2(`0W`2) Offer only words - and pray they are enough
 @writeln
+; @choice-label G Offer gold
+; @choice-label M Offer a gem
+; @choice-label W Offer only words
 @choice GMW   `0Your offering? [`0GMW`2]
 @case response 2
 G: @begin

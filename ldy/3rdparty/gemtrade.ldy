@@ -125,6 +125,12 @@
 @enddisplay
 
 @writeln
+; @choice-label H Buy hitpoint potions
+; @choice-label S Buy strength potions
+; @choice-label D Buy defense potions
+; @choice-label C Buy charm potions
+; @choice-label T Browse special deals (4 gems)
+; @choice-label P Pass and leave
 @choice HSDCTP `$What is your choice? `#[`0H`2S`$D`@C`#T`0P]
 
 @case response 1
@@ -739,11 +745,20 @@ P: @begin
   @writeln   `%Please enter the `#LETTER `%of your choice below:
 
   @if &N30 > 39 6                 ; Revised 12/15/03
+    ; @choice-label Q Return to potion menu
+    ; @choice-label A Buy a horse
+    ; @choice-label B Buy a fairy
+    ; @choice-label C Adopt orphan kids
     @choice QABC `$(`#Q `0- Exit menu, `#A `0- Horse, `#B `0- Fairy, `#C `0- Adoption)
   @else 6               ; Added needed identifier. M. Preslar. 04/12/05.
     @if &N30 > 31 7               ; Added 12/15/03
+      ; @choice-label Q Return to potion menu
+      ; @choice-label A Buy a horse
+      ; @choice-label B Buy a fairy
       @choice QAB `$(`#Q `0- Exit menu, `#A `0- Buy Horse, `#B `0- Buy Fairy)
     @else 7             ; Added needed identifier. M. Preslar. 04/12/05.
+      ; @choice-label Q Return to potion menu
+      ; @choice-label A Buy a horse
       @choice QA `$(`#Q `0- Exit menu, `#A `0- Buy Horse)
     @endif 7
   @endif 6
@@ -1405,6 +1420,8 @@ P: @begin
   @writeln
   @writeln   `%"So, `!&nick," `#Peddler Jack `%says, "I see you still have
   @writeln   some `0Gems `%left.  `%Would you like to make another purchase?
+  ; @choice-label Y Make another purchase
+  ; @choice-label N Finish trading
   @choice YN `$(Y)es or (N)o? `#[`0Y`2N]
 
   @case response 2

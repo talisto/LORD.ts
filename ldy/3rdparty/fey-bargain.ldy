@@ -39,6 +39,11 @@
   `2(`0E`2) Decline - politely, for your health
 @enddisplay
 
+; @choice-label A Trade 1 charm for gold
+; @choice-label B Trade 1 gem for healing
+; @choice-label C Play the cup game
+; @choice-label D Ask for the mystery prize
+; @choice-label E Decline and leave
 @choice ABCDE   `0Which bargain? [`0ABCDE`2]
 @case response 1
 A: @goto FEY_GOLD
@@ -133,6 +138,9 @@ E: @goto FEY_DECLINE
 @writeln   `2(`0M`2) 1 gem
 @writeln   `2(`0C`2) 1 charm point
 @writeln
+; @choice-label G Wager 50 gold
+; @choice-label M Wager a gem
+; @choice-label C Wager 1 charm
 @choice GMC   `0Your wager? [`0GMC`2]
 @case response 2
 G: @begin
@@ -177,6 +185,9 @@ C: @begin
 @writeln   `2The cups spin! The flame winks! They stop.
 @writeln   `2(`0L`2)eft    (`0C`2)enter    (`0R`2)ight
 @writeln
+; @choice-label L Pick the left cup
+; @choice-label C Pick the center cup
+; @choice-label R Pick the right cup
 @choice LCR   `0Pick! [`0LCR`2]
 @case response 3
 L: @set &N21 to 1
@@ -231,6 +242,8 @@ R: @set &N21 to 3
 @writeln   Do you swear not to whine, no matter what happens?
 @writeln   On your mother's good name?`2"
 @writeln
+; @choice-label Y Swear and take the prize
+; @choice-label N Refuse to swear
 @choice YN   `0Do you swear? [`0YN`2]
 @case response 5
 N: @begin

@@ -670,16 +670,16 @@ export class LdyExecutor {
         const prompt = this._expandVars(cmd.prompt);
         const choiceOptions = cmd.options.toUpperCase();
         const ynLabels: Record<string, string> = { Y: 'Yes', N: 'No' };
-        const promptOptions = choiceOptions.split('').map((c: string) => ({
+        const labels = this._uiMode.mode === 'modern' ? cmd.labels : undefined;
+        const promptOptions = choiceOptions.split('').map(c => ({
             key: c,
-            label: (choiceOptions === 'YN' || choiceOptions === 'NY') ? (ynLabels[c] ?? c) : c
+            label: labels?.[c] ?? ((choiceOptions === 'YN' || choiceOptions === 'NY') ? (ynLabels[c] ?? c) : c)
         }));
-        const options = cmd.options.toUpperCase();
         this.lastResponse = await this.io.prompt(prompt, promptOptions, 'ldy_choice', {
             leadingBlank: false,
             trailingBlank: false,
             echoStyle: 'line',
-            defaultKey: options[0],
+            defaultKey: choiceOptions[0],
             showTextInModern: true,
         });
     }

@@ -35,6 +35,9 @@
   `2(`0G`2)o back to the forest
 
 @enddisplay
+; @choice-label G Go back to the forest
+; @choice-label B Buy a horse
+; @choice-label S Sell your horse
 @choice GBS   `0Your command `2[`0GBS`2]
 @case response 1
 B: @begin
@@ -48,6 +51,8 @@ B: @begin
 @end
 @endif 1
 @writeln
+; @choice-label Y Buy the horse
+; @choice-label N Don't buy it
 @choice YN   `2"`0Buy one of my horses for`% &N10`0?`2"
 @case response 2
 N: @begin
@@ -97,6 +102,8 @@ S: @begin
  @math &N10 = &Plv * 5000
 
  @writeln
+ ; @choice-label Y Sell the horse
+ ; @choice-label N Keep your horse
  @choice YN   `2"`0Sell your horse for`% &N10`0?`2"
  @case response 2
   Y: @begin

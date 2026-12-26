@@ -26,6 +26,8 @@
  @end
  @endif 1
 @writeln
+; @choice-label N Keep your gem
+; @choice-label Y Give her a gem
 @choice NY   Give her the gem? [`0N`2]
 @writeln
 @case responce 1

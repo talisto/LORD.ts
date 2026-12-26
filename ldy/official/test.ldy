@@ -12,6 +12,15 @@ H) Hag
 I) Troll
 
 @enddisplay
+; @choice-label A Old Man
+; @choice-label B Bag of Gold
+; @choice-label C Hammer Stone
+; @choice-label D Gem
+; @choice-label E Horse
+; @choice-label F Ugly Stick
+; @choice-label G Merry Men
+; @choice-label H Hag
+; @choice-label I Troll
 @choice ABCDEFGHI Your Command [ABCDEFGHI]
 @case response 1
 A: @runsub OLDMAN oldman.ldy

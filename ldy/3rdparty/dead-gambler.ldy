@@ -36,6 +36,11 @@
 @writeln   `2(`0R`2) Rob the grave behind him
 @writeln   `2(`0L`2) Leave - you don't play cards with corpses
 @writeln
+; @choice-label P Play cards with the ghost
+; @choice-label T Ask about his past
+; @choice-label H Help him move on
+; @choice-label R Rob his grave
+; @choice-label L Leave the crossroads
 @choice PTHRL   `0Your choice? [`0PTHRL`2]
 @case response 1
 P: @goto GAMBLER_PLAY
@@ -60,6 +65,9 @@ L: @goto GAMBLER_LEAVE
 @writeln   `2(`0C`2) A point of charm
 @writeln
 @math &N10 = &Plv * 50
+; @choice-label G Wager gold
+; @choice-label M Wager a gem
+; @choice-label C Wager 1 charm
 @choice GMC   `0Your wager? [`0GMC`2]
 @case response 2
 G: @begin
@@ -117,6 +125,8 @@ C: @begin
 @math &N30 = &rnd13
 @writeln   `2The ghost flips a `$&N30`2!
 @writeln   `2(`0H`2)igher  (`0L`2)ower
+; @choice-label H Higher
+; @choice-label L Lower
 @choice HL   `0[`0HL`2]
 @math &N31 = &rnd13
 @case response 3
@@ -160,6 +170,8 @@ L: @begin
  @writeln   `2He cackles! `0"`%I'm winning! And I'm DEAD! How embarrassing for you!`2"
 @endif 7
 @writeln   `2(`0H`2)igher  (`0L`2)ower
+; @choice-label H Higher
+; @choice-label L Lower
 @choice HL   `0[`0HL`2]
 @math &N33 = &rnd13
 @case response 4
@@ -198,6 +210,8 @@ L: @begin
 @writeln   `2The ghost flips a `$&N34`2!
 @writeln   `0"`%Last card! EVERYTHING rides on this! I love it!`2"
 @writeln   `2(`0H`2)igher  (`0L`2)ower
+; @choice-label H Higher
+; @choice-label L Lower
 @choice HL   `0[`0HL`2]
 @math &N35 = &rnd13
 @case response 5
@@ -321,6 +335,8 @@ L: @begin
 @writeln   `2(`0P`2) Play him now - for his dream!
 @writeln   `2(`0A`2) Give him advice on moving on
 @writeln
+; @choice-label P Play cards now
+; @choice-label A Give him advice
 @choice PA   `0[`0PA`2]
 @case response 6
 P: @begin
@@ -391,6 +407,8 @@ A: @begin
 @writeln   `2(`0Y`2) Pay his debt - give up 1 gem
 @writeln   `2(`0N`2) Decline - your gems are your own
 @writeln
+; @choice-label Y Pay his debt with 1 gem
+; @choice-label N Keep your gem
 @choice YN   `0[`0YN`2]
 @case response 7
 Y: @begin
@@ -432,6 +450,8 @@ N: @begin
 @writeln   `2(`0D`2) Dig anyway - what's he gonna do, haunt you?
 @writeln   `2(`0S`2) Stop - this feels wrong
 @writeln
+; @choice-label D Dig up the grave
+; @choice-label S Step away
 @choice DS   `0[`0DS`2]
 @case response 8
 D: @begin

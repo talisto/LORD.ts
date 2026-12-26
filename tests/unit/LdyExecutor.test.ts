@@ -2,6 +2,8 @@ import { LdyExecutor } from '@lordts/core/lady/LdyExecutor';
 import { parseLdyFile, LdyCommand } from '@lordts/core/lady/LdyParser';
 import { Lazy } from '@lordts/util/Lazy';
 import * as path from 'path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 
 type ExecFileCache = { fileCache: Map<string, Map<string, LdyCommand[]>> };
 
@@ -127,6 +129,67 @@ describe('LdyExecutor', () => {
         path.join(__dirname, '../../ldy/official'),
         path.join(__dirname, '../../ldy/3rdparty'),
     ];
+
+    describe('web choice labels', () => {
+        test.each([
+            ['A', 'Visit the map seller', 'Buy the map'],
+            ['B', 'Browse the apothecary', 'Buy a healing draught'],
+            ['C', 'Visit the mask stall', 'Try a mask for free'],
+            ['D', 'Visit the shadow broker', 'Sell one charm'],
+            ['E', 'See the fortune teller', 'Hear your fortune'],
+        ])('labels the market and stall choices for %s', async (key, marketLabel, stallLabel) => {
+            const { context, io, inputQueue } = makeMockContext();
+            context.uiMode.mode = 'modern';
+            inputQueue.push(key, 'L');
+            const exec = makeExecutor(context, ldyDirs);
+
+            await exec.run('TWILIGHT', 'twilight-market.ldy');
+
+            expect(io.prompt.mock.calls.map(([, options]) => options)).toEqual([
+                expect.arrayContaining([{ key, label: marketLabel }]),
+                expect.arrayContaining([
+                    expect.objectContaining({ label: stallLabel }),
+                    { key: 'L', label: 'Leave the stall' },
+                ]),
+            ]);
+        });
+
+        test('reads labels from comment markers above each choice and ignores unmatched keys', async () => {
+            const dir = mkdtempSync(path.join(tmpdir(), 'ldy-labels-'));
+            try {
+                const { context, io, inputQueue } = makeMockContext();
+                context.uiMode.mode = 'modern';
+                inputQueue.push('F', 'N');
+                writeFileSync(path.join(dir, 'twilight-market.ldy'), [
+                    '@#TWILIGHT',
+                    ...Array<string>(26).fill(''),
+                    '; @choice-label A Visit the map seller',
+                    '; @choice-label Z This key is not offered',
+                    ';',
+                    '',
+                    '@choice ABCDEF   `0Which stall? [`0ABCDEF`2]',
+                    '@choice YN Continue?',
+                ].join('\n'));
+                const exec = makeExecutor(context, [dir, ...ldyDirs]);
+
+                await exec.run('TWILIGHT', 'twilight-market.ldy');
+
+                expect(io.prompt.mock.calls.map(([, options]) => options)).toEqual([
+                    [
+                        { key: 'A', label: 'Visit the map seller' },
+                        { key: 'B', label: 'B' },
+                        { key: 'C', label: 'C' },
+                        { key: 'D', label: 'D' },
+                        { key: 'E', label: 'E' },
+                        { key: 'F', label: 'F' },
+                    ],
+                    [{ key: 'Y', label: 'Yes' }, { key: 'N', label: 'No' }],
+                ]);
+            } finally {
+                rmSync(dir, { recursive: true, force: true });
+            }
+        });
+    });
 
     describe('run() - basic execution', () => {
         test('should handle missing file gracefully', async () => {

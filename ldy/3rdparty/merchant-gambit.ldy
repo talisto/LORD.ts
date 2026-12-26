@@ -42,6 +42,9 @@
   `2(`0L`2)eave while your purse is still heavy
 @enddisplay
 
+; @choice-label P Play the shell game
+; @choice-label W Watch his hands
+; @choice-label L Leave the merchant
 @choice PWL   `0Your move? [`0PWL`2]
 @case response 1
 P: @goto MERCHANT_PLAY
@@ -66,6 +69,8 @@ L: @goto MERCHANT_LEAVE
   @writeln   `2(`0B`2) Blackmail him - "Pay up or I shout CHEAT!"
   @writeln   `2(`0P`2) Force one fair round
   @writeln
+  ; @choice-label B Blackmail the merchant
+  ; @choice-label P Demand a fair round
   @choice BP   `0[`0BP`2]
   @case response 2
   B: @begin
@@ -139,6 +144,9 @@ L: @goto MERCHANT_LEAVE
 @writeln   `2He sets the shells down with a flourish!
 @writeln   `2(`0L`2)eft    (`0C`2)enter    (`0R`2)ight
 @writeln
+; @choice-label L Pick the left shell
+; @choice-label C Pick the center shell
+; @choice-label R Pick the right shell
 @choice LCR   `0Pick a shell! [`0LCR`2]
 @case response 3
 L: @set &N30 to 1
@@ -207,6 +215,8 @@ R: @set &N30 to 3
 @writeln   `2(`0D`2) Double or nothing - push your luck!
 @writeln   `2(`0Q`2) Quit while you're ahead!
 @writeln
+; @choice-label D Double or nothing
+; @choice-label Q Take your winnings and quit
 @choice DQ   `0[`0DQ`2]
 @case response 4
 D: @begin

@@ -36,6 +36,10 @@
   `2(`0L`2) Back away slowly and pretend you saw nothing
 @enddisplay
 
+; @choice-label A Smash the mirror
+; @choice-label T Talk to your reflection
+; @choice-label G Bribe the mirror
+; @choice-label L Back away
 @choice ATGL   `0What do you do? [`0ATGL`2]
 @case response 1
 A: @goto MIRROR_ATTACK
@@ -139,6 +143,9 @@ L: @goto MIRROR_LEAVE
 @writeln   `2(`0N`2) Deny it! You will not be lectured by furniture!
 @writeln   `2(`0S`2) SMASH the mirror in a blind rage
 @writeln
+; @choice-label Y Admit the truth
+; @choice-label N Deny it
+; @choice-label S Smash the mirror
 @choice YNS   `0[`0YNS`2]
 @case response 2
 Y: @begin

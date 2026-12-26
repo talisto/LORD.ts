@@ -54,6 +54,8 @@
   @end
 @endif 1
 
+; @choice-label Y Give Doofus 1 gem
+; @choice-label N Leave the gnome
 @choice YN `$Do you give Doofus the gem? (Y/n)
 @case response 1
 Y: @begin
@@ -97,6 +99,13 @@ N: @goto outfast
 @writeln
 @writeln `%You now have &N1 gems in your pocket.
 @writeln `$
+; @choice-label Q Leave Doofus
+; @choice-label A Buy max hit points
+; @choice-label B Buy strength
+; @choice-label C Buy defense
+; @choice-label D Buy charm
+; @choice-label S See secret deals (2 gems)
+; @choice-label P Pick his pocket
 @choice QABCDSP `$(Q exits), otherwise choose one.
 
 @case response 1
@@ -306,6 +315,8 @@ P: @goto pickpock
 ; N12 is Y/N flag, 1 = yes
 @set &N11 to 0
 @set &N12 to 0
+; @choice-label Y Confirm the purchase
+; @choice-label N Cancel
 @choice YN `7"So ye be wanting to spend `%&N2 `7jems" `$[Y/n]
 
 @case response 1
@@ -523,6 +534,9 @@ N: @set &N12 to 0
 @writeln
 @writeln `%You now have &N1 gems in your pocket.
 @writeln `$
+; @choice-label Q Back to the table
+; @choice-label A Buy an orphan
+; @choice-label B Buy a horse
 @choice QAB `$(Q exits back to table), otherwise choose one.
 
 @case response 1
@@ -691,6 +705,8 @@ B: @begin
 ; N35 is remainder flag for overpayment
 @set &N12 to 0
 @writeln
+; @choice-label Y Confirm the purchase
+; @choice-label N Cancel
 @choice YN `7"So ye be wanting to spend `%&N2 `7jems" `$[Y/n]
 
 @case response 1

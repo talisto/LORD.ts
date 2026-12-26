@@ -33,6 +33,11 @@
 @writeln   `2(`0G`2) A `!gem `2- go big or go home
 @writeln   `2(`0D`2) Nothing. Wells are holes and you are not a fool.
 @writeln
+; @choice-label A Toss 10 gold
+; @choice-label B Toss 50 gold
+; @choice-label C Toss 100 gold
+; @choice-label G Toss a gem
+; @choice-label D Keep your gold
 @choice ABCGD   `0Your offering? [`0ABCGD`2]
 @case response 1
 A: @begin
@@ -150,6 +155,8 @@ D: @begin
 @writeln   `2(`0W`2) Whisper it respectfully
 @writeln   `2(`0S`2) `$SHOUT `2it like a champion
 @writeln
+; @choice-label W Whisper your wish
+; @choice-label S Shout your wish
 @choice WS   `0[`0W`2]hisper or [`0S`2]hout?
 @case response 3
 W: @goto WELL_WHISPER

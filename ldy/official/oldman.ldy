@@ -23,6 +23,8 @@
   you will lose time for one fight today.
 
 @enddisplay
+; @choice-label Y Guide him to the Inn
+; @choice-label N Refuse to help him
 @choice YN   Do you take the old man? [`0Y`2]
 @writeln
 @case responce 1

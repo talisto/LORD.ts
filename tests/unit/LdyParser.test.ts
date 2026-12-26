@@ -1,4 +1,6 @@
 import { parseLdyFile, parseSection } from '@lordts/core/lady/LdyParser';
+import * as fs from 'fs';
+import * as path from 'path';
 
 describe('LdyParser', () => {
     describe('parseLdyFile', () => {
@@ -68,6 +70,38 @@ describe('LdyParser', () => {
             // Only the @writeln should survive; comments are stripped
             expect(cmds.length).toBe(1);
             expect(cmds[0].type).toBe('writeln');
+        });
+
+        test('should label every choice in bundled LDY scripts', () => {
+            const dirs = [
+                path.join(__dirname, '../../ldy/official'),
+                path.join(__dirname, '../../ldy/3rdparty'),
+            ];
+            const missing: string[] = [];
+            let choiceCount = 0;
+
+            for (const dir of dirs) {
+                for (const file of fs.readdirSync(dir).filter(name => name.endsWith('.ldy'))) {
+                    const sections = parseLdyFile(fs.readFileSync(path.join(dir, file), 'utf8'), file);
+                    for (const commands of sections.values()) {
+                        for (const command of commands) {
+                            const choice = command.type === 'choice'
+                                ? command
+                                : (command.type === 'case_label' && command.body?.type === 'choice' ? command.body : null);
+                            if (!choice) continue;
+                            choiceCount++;
+                            for (const key of choice.options.toUpperCase()) {
+                                if (!choice.labels?.[key]) {
+                                    missing.push(`${file}:${command.line} missing label for ${key}`);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            expect(missing).toEqual([]);
+            expect(choiceCount).toBeGreaterThanOrEqual(64);
         });
 
         test('should handle empty sections', () => {
@@ -206,6 +240,67 @@ describe('LdyParser', () => {
             expect(cmds[0].type).toBe('choice');
             expect((cmds[0] as unknown as Record<string, unknown>).options).toBe('YN');
             expect((cmds[0] as unknown as Record<string, unknown>).prompt).toContain('Do you accept?');
+        });
+
+        test('should attach choice-label comment markers to the next @choice', () => {
+            const cmds = parseSection([
+                '; @choice-label A Visit the map seller',
+                '; @choice-label B Browse the apothecary',
+                '; @choice-label Z Not an option',
+                '; regular comment',
+                '',
+                '@choice ABC   `0Which stall?',
+                '@choice YN   Continue?',
+            ], 'test.ldy');
+
+            expect(cmds.length).toBe(2);
+            expect((cmds[0] as unknown as Record<string, unknown>).labels).toEqual({
+                A: 'Visit the map seller',
+                B: 'Browse the apothecary',
+            });
+            expect((cmds[1] as unknown as Record<string, unknown>).labels).toBeUndefined();
+        });
+
+        test('should discard choice labels separated from @choice by another command', () => {
+            const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+            try {
+                const cmds = parseSection([
+                    '; @choice-label A Too far away',
+                    '@writeln Interrupting command',
+                    '@choice AB   Pick one',
+                ], 'test.ldy');
+
+                expect(cmds.length).toBe(2);
+                expect((cmds[1] as unknown as Record<string, unknown>).labels).toBeUndefined();
+                expect(warn).toHaveBeenCalled();
+            } finally {
+                warn.mockRestore();
+            }
+        });
+
+        test('should attach choice labels to an inline @choice after a case label', () => {
+            const cmds = parseSection([
+                '; @choice-label Y Accept',
+                'Y: @choice YN   Accept?',
+            ], 'test.ldy');
+
+            expect(cmds.length).toBe(1);
+            expect(cmds[0].type).toBe('case_label');
+            const body = (cmds[0] as unknown as { body: Record<string, unknown> }).body;
+            expect(body.type).toBe('choice');
+            expect(body.labels).toEqual({ Y: 'Accept' });
+        });
+
+        test('should keep choice-label comments visible inside @display', () => {
+            const cmds = parseSection([
+                '@display',
+                '; @choice-label A Shown as printed',
+                '@enddisplay',
+            ], 'test.ldy');
+
+            expect(cmds.length).toBe(3);
+            expect(cmds[1].type).toBe('text');
+            expect((cmds[1] as unknown as Record<string, unknown>).value).toBe('; @choice-label A Shown as printed');
         });
 
         test('should parse @case/@endcase', () => {

@@ -46,6 +46,8 @@ export interface ChoiceCommand extends BaseLdyCommand {
     type: 'choice';
     options: string;
     prompt: string;
+    /** Optional descriptive labels from comment markers above @choice, keyed by choice key. */
+    labels?: Record<string, string>;
 }
 
 export interface CaseStartCommand extends BaseLdyCommand {
@@ -387,6 +389,8 @@ export function parseLdyFile(content: string, filename?: string): Map<string, Ld
 export function parseSection(lines: string[], filename?: string, sectionName?: string): LdyCommand[] {
     const commands: LdyCommand[] = [];
     let inDisplay = false;
+    let pendingLabels: Record<string, string> | null = null;
+    let pendingLabelLine = 0;
 
     for (let i = 0; i < lines.length; i++) {
         const rawLine = lines[i];
@@ -407,20 +411,56 @@ export function parseSection(lines: string[], filename?: string, sectionName?: s
             continue;
         }
 
+        // Comments are ignored by the LDY spec except inside @display. Optional
+        // @choice-label markers are parsed from comment lines above @choice.
+        if (trimmedRaw.startsWith(';')) {
+            const marker = trimmedRaw.slice(1).trimStart().match(/^@choice-label\s+(\S)\s+(.+)$/i);
+            if (marker) {
+                const key = marker[1].toUpperCase();
+                const label = marker[2].trim();
+                if (key.length === 1 && label) {
+                    pendingLabels = { ...(pendingLabels ?? {}), [key]: label };
+                    if (pendingLabelLine === 0) pendingLabelLine = i + 1;
+                }
+            }
+            continue;
+        }
+
         const stripped = stripComment(rawLine);
         const trimmed = stripped.trimStart();
 
-        // Skip blank lines and pure comment lines
+        // Skip blank lines
         if (trimmed === '') continue;
 
         // Parse the command
         const cmd = parseLine(trimmed, rawLine, i + 1, filename, sectionName);
         if (cmd) {
+            if (pendingLabels) {
+                const target = cmd.type === 'choice'
+                    ? cmd
+                    : (cmd.type === 'case_label' && cmd.body?.type === 'choice' ? cmd.body : null);
+                if (target) {
+                    const options = target.options.toUpperCase();
+                    const labels: Record<string, string> = {};
+                    for (const [key, label] of Object.entries(pendingLabels)) {
+                        if (options.includes(key)) labels[key] = label;
+                    }
+                    if (Object.keys(labels).length > 0) target.labels = labels;
+                } else {
+                    console.warn(`[LDY] Choice label comment at line ${pendingLabelLine} is not followed by @choice`);
+                }
+                pendingLabels = null;
+                pendingLabelLine = 0;
+            }
             commands.push(cmd);
             if (cmd.type === 'display_start') {
                 inDisplay = true;
             }
         }
+    }
+
+    if (pendingLabels) {
+        console.warn(`[LDY] Choice label comment at line ${pendingLabelLine} is not followed by @choice`);
     }
 
     return commands;

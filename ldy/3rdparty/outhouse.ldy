@@ -34,6 +34,9 @@
 @enddisplay
 
 @writeln
+; @choice-label W Wait in line
+; @choice-label G Use the trees
+; @choice-label Q Hold it and leave
 @choice WGQ `#What is your choice? `9[`0W`0G`0Q]
 
 @case response 1
@@ -106,6 +109,8 @@ Q: @BEGIN
 @writeln  `$[G]`%o to the bathroom `#NOW, `%you can't wait any longer.
 @writeln  `$[Q]`%uit, you can hold it awhile longer.
 @writeln
+; @choice-label G Use the trees now
+; @choice-label Q Hold it and return to town
 @choice GQ `#What is your choice? `9[`0G`0Q]
 
 @case response 2

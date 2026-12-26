@@ -35,6 +35,8 @@
 
 @enddisplay
 
+; @choice-label N Decline the offer
+; @choice-label Y Buy the Amulet
 @choice NY   `2Buy the Amulet? `2[`0N`2] :
 
 @case response 1

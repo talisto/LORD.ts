@@ -12,6 +12,8 @@
   you will lose time for one fight today.
 
 @enddisplay
+; @choice-label Y Guide him to the Inn
+; @choice-label N Refuse to help him
 @choice YN   Do you take the old man? [`0Y`2]
 @writeln
 @case responce 1
@@ -130,6 +132,8 @@ N: @begin
  @end
  @endif 1
 @writeln
+; @choice-label N Keep your gem
+; @choice-label Y Give her a gem
 @choice NY   Give her the gem? [`0N`2]
 @writeln
 @case responce 1
@@ -186,6 +190,9 @@ N: @begin
   `2(`0G`2)o back to the forest
 
 @enddisplay
+; @choice-label G Go back to the forest
+; @choice-label B Buy a horse
+; @choice-label S Sell your horse
 @choice GBS   `0Your command `2[`0GBS`2]
 @case response 1
 B: @begin
@@ -199,6 +206,8 @@ B: @begin
 @end
 @endif 1
 @writeln
+; @choice-label Y Buy the horse
+; @choice-label N Don't buy it
 @choice YN   `2"`0Buy one of my horses for`% &N10`0?`2"
 @case response 2
 N: @begin
@@ -248,6 +257,8 @@ S: @begin
  @math &N10 = &Plv * 5000
 
  @writeln
+ ; @choice-label Y Sell the horse
+ ; @choice-label N Keep your horse
  @choice YN   `2"`0Sell your horse for`% &N10`0?`2"
  @case response 2
   Y: @begin

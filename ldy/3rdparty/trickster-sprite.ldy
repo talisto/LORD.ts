@@ -40,6 +40,10 @@
 @writeln   `2(`0C`2) 1 point of charm
 @writeln   `2(`0Q`2) Refuse the game
 @writeln
+; @choice-label G Wager gold
+; @choice-label M Wager a gem
+; @choice-label C Wager 1 charm
+; @choice-label Q Refuse the game
 @choice GMCQ   `0Your wager? [`0GMCQ`2]
 @case response 1
 G: @begin
@@ -102,6 +106,8 @@ Q: @goto SPRITE_QUIT
 @writeln   `0"`%Higher or lower, hero? Your DESTINY awaits!`2"
 @writeln
 @writeln   `2(`0H`2)igher  (`0L`2)ower
+; @choice-label H Higher
+; @choice-label L Lower
 @choice HL   `0[`0HL`2]
 @case response 2
 H: @begin
@@ -151,6 +157,8 @@ L: @begin
 @writeln
 @writeln   `2Next card face-up: `$8`2!
 @writeln   `2(`0H`2)igher  (`0L`2)ower
+; @choice-label H Higher
+; @choice-label L Lower
 @choice HL   `0[`0HL`2]
 @case response 3
 H: @begin
@@ -187,6 +195,8 @@ L: @begin
   @writeln
   @writeln   `2The sprite grins ear to ear!
   @writeln   `0"`%You're LOSING! Double or nothing on the last round?!`2"
+  ; @choice-label Y Take the double
+  ; @choice-label N Keep single stakes
   @choice YN   `0Take the double? [`0YN`2]
   @case response 4
   Y: @set &B1 to true
@@ -210,6 +220,8 @@ L: @begin
 @writeln
 @writeln   `2Last card face-up: `$7`2!
 @writeln   `2(`0H`2)igher  (`0L`2)ower
+; @choice-label H Higher
+; @choice-label L Lower
 @choice HL   `0[`0HL`2]
 @case response 5
 H: @begin

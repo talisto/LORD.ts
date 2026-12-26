@@ -36,6 +36,12 @@
 @writeln   `2(`0E`2) The fortune teller - `2knows more than she should
 @writeln   `2(`0F`2) Leave immediately - this place feels `4wrong
 @writeln
+; @choice-label A Visit the map seller
+; @choice-label B Browse the apothecary
+; @choice-label C Visit the mask stall
+; @choice-label D Visit the shadow broker
+; @choice-label E See the fortune teller
+; @choice-label F Leave the market
 @choice ABCDEF   `0Which stall? [`0ABCDEF`2]
 @case response 1
 A: @goto MARKET_MAP
@@ -62,6 +68,9 @@ F: @goto MARKET_END
 @writeln   `2(`0H`2) Haggle
 @writeln   `2(`0L`2) Leave the stall
 @writeln
+; @choice-label B Buy the map
+; @choice-label H Haggle
+; @choice-label L Leave the stall
 @choice BHL   `0[`0BHL`2]
 @case response 2
 B: @begin
@@ -128,6 +137,10 @@ L: @goto MARKET_END
 @writeln   `2(`0R`2) Ask for a `4random `2sample - free!
 @writeln   `2(`0L`2) Leave the stall
 @writeln
+; @choice-label G Buy a healing draught
+; @choice-label M Spend one gem on the stronger draught
+; @choice-label R Ask for a free sample
+; @choice-label L Leave the stall
 @choice GMRL   `0[`0GMRL`2]
 @case response 3
 G: @begin
@@ -222,6 +235,9 @@ L: @goto MARKET_END
 @writeln   `2(`0B`2) Buy a flattering mask for `%&N18 gold
 @writeln   `2(`0L`2) Leave the stall
 @writeln
+; @choice-label T Try a mask for free
+; @choice-label B Buy a flattering mask
+; @choice-label L Leave the stall
 @choice TBL   `0[`0TBL`2]
 @case response 4
 T: @begin
@@ -289,6 +305,9 @@ L: @goto MARKET_END
 @writeln   `2(`0G`2) Sell 1 gem for `%&N21 gold
 @writeln   `2(`0L`2) Leave the stall
 @writeln
+; @choice-label C Sell one charm
+; @choice-label G Sell one gem
+; @choice-label L Leave the stall
 @choice CGL   `0[`0CGL`2]
 @case response 5
 C: @begin
@@ -339,6 +358,8 @@ L: @goto MARKET_END
 @writeln   `2(`0S`2) Sit and hear your fortune
 @writeln   `2(`0L`2) Leave - some things are better unknown
 @writeln
+; @choice-label S Hear your fortune
+; @choice-label L Leave the stall
 @choice SL   `0[`0SL`2]
 @case response 6
 S: @begin

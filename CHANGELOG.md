@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- LDY events can provide web UI choice labels through `; @choice-label` comment markers above `@choice` commands. All bundled LDY events include labels for their choices.
+
 - Clients with prompt views can scroll player rankings at the inn, at the opening menu and in Slaughter Other Players. The Slaughter menu identifies ranking output with a report topic.
 
 - Clients that opt into prompt views receive a report topic with the final Continue prompt for the online roster, conjugality list and game statistics. These reports retain the original text and omit intermediate paging for those clients.

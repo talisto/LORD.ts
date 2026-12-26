@@ -35,6 +35,10 @@
 @writeln   `2(`0C`2) Put it back and wait - be a hero
 @writeln   `2(`0D`2) Forget the gold - search the cabin for something better
 @writeln
+; @choice-label A Grab the pouch and run
+; @choice-label B Take a handful and leave a note
+; @choice-label C Put it back and wait
+; @choice-label D Search the cabin instead
 @choice ABCD   `0Your choice? [`0ABCD`2]
 @case response 1
 A: @goto HERMIT_STEAL
@@ -63,6 +67,9 @@ D: @goto HERMIT_SEARCH
 @writeln   `2(`0R`2) Run for it!!
 @writeln   `2(`0B`2) Bluff - "I was organizing your finances!"
 @writeln
+; @choice-label A Apologize and return the gold
+; @choice-label R Run for it
+; @choice-label B Bluff your way out
 @choice ARB   `0Well?! [`0ARB`2]
 @case response 2
 A: @begin
@@ -175,6 +182,10 @@ B: @begin
 @writeln   `2(`0D`2) Directions to a better path
 @writeln   `2(`0T`2) Tea and advice
 @writeln
+; @choice-label G Ask for a gem
+; @choice-label H Ask for healing
+; @choice-label D Ask for directions to a better path
+; @choice-label T Ask for tea and advice
 @choice GHDT   `0Your wish? [`0GHDT`2]
 @case response 3
 G: @begin
