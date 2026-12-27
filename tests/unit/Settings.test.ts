@@ -110,6 +110,12 @@ describe('Settings', () => {
             expect(typeof settings.del_1xp).toBe('boolean');
         });
 
+        test('default settings have del_1xp_days as a number', () => {
+            const settings = loadSettings(DATA_DIR);
+            expect(typeof settings.del_1xp_days).toBe('number');
+            expect(settings.del_1xp_days).toBe(0);
+        });
+
         test('default settings have clean_mode as a boolean', () => {
             const settings = loadSettings(DATA_DIR);
             expect(typeof settings.clean_mode).toBe('boolean');
@@ -361,6 +367,11 @@ describe('Settings', () => {
                     process.env['LORD_DK_BOOST'] = origBoost;
                 }
             }
+        });
+
+        test('LORD_DEL_1XP_DAYS overrides the 1 XP deletion grace period', () => {
+            const settings = loadSettingsWithEnv('LORD_DEL_1XP_DAYS', '7');
+            expect(settings.del_1xp_days).toBe(7);
         });
 
         test('LORD_ env var overrides a boolean setting (true)', () => {

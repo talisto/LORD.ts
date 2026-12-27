@@ -38,7 +38,7 @@ const BOOLEAN_KEYS = new Set([
 ]);
 
 const NUMBER_KEYS = new Set([
-    'timeout', 'delete_days', 'transfers_per_day', 'transfer_amount',
+    'timeout', 'delete_days', 'del_1xp_days', 'transfers_per_day', 'transfer_amount',
     'pvp_fights_per_day', 'pvp_gold_loot_cap_factor', 'pvp_gem_loot_cap', 'daily_bank_transfer_gold_cap', 'shared_ip_restriction_days', 'forest_fights', 'res_days', 'inactive_resurrection_spread_minutes', 'bank_interest',
     'win_deeds', 'death_knight_damage_multiplier', 'dragon_horse_sacrifice_damage',
     'tournament_days', 'tournament_winstat', 'tournament_xp', 'tournament_dkills', 'tournament_pkills', 'tournament_level', 'tournament_lays',

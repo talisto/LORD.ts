@@ -280,6 +280,7 @@ class DailyMaint {
         scheduledResurrectionRecords: number[],
         spreadInactiveResurrections: boolean,
     ): Promise<void> {
+        const del1xpGraceDays = this.settings.del_1xp_days ?? 0;
         if (pl.name === 'X') {
             HiddenPlayerPolicy.unhidePlayer(this.storage, pl.Record);
             if (this.state.married_to_seth === i) {
@@ -291,7 +292,13 @@ class DailyMaint {
                 this.storage.releaseNpcMarriage('violet');
             }
         }
-        else if (!pl.is_npc && this.settings.del_1xp && pl.exp === 1 && pl.drag_kills === 0) {
+        else if (
+            !pl.is_npc
+            && this.settings.del_1xp
+            && pl.exp === 1
+            && pl.drag_kills === 0
+            && (del1xpGraceDays <= 0 || pl.time < (this.state.days - del1xpGraceDays))
+        ) {
             HiddenPlayerPolicy.unhidePlayer(this.storage, pl.Record);
             pl.name = 'X';
             pl.real_name = 'X';

@@ -258,6 +258,7 @@ The session logger is file-based only. It does not change normal game output or 
 | `LORD_CLEAN_MODE` | `false` | Filter profanity from chat |
 | `LORD_DEF_FOR_PK` | `false` | Award `+3` defense after killing another player |
 | `LORD_DEL_1XP` | `true` | Delete players with only 1 XP during cleanup |
+| `LORD_DEL_1XP_DAYS` | `0` | Days a 1 XP player must be inactive before cleanup deletes them; `0` deletes them during the next cleanup |
 | `LORD_DELETE_DAYS` | `15` | Days before inactive accounts are deleted (0 = never) |
 | `LORD_DK_BOOST` | `false` | Legacy alias for a `3.3x` Death Knight damage multiplier when the explicit multiplier is left at stock |
 | `LORD_DK_DAMAGE_MULTIPLIER` | `3.0` | Multiplier applied to Death Knight power-attack damage |

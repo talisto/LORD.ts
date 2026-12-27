@@ -298,6 +298,72 @@ describe('DailyMaint', () => {
             expect(harness.context.storage.hasConfig('scheduled_resurrections')).toBe(false);
         });
 
+        test('deletes 1 XP players only after the configured inactivity grace period', async () => {
+            harness = TestHarness.create();
+            restoreRunDailyMaint();
+            harness.context.dailyMaint.setIgmMaintHook(async () => {});
+            useStoredPlayers();
+
+            harness.context.state!.days = 20;
+            harness.context.settings.del_1xp = true;
+            harness.context.settings.del_1xp_days = 7;
+            harness.context.settings.delete_days = 15;
+
+            const oldOneXp = createStoredPlayer({
+                name: 'OldOneXp',
+                real_name: 'OldOneXp',
+                exp: 1,
+                drag_kills: 0,
+                on_now: false,
+                time: 10,
+            });
+            const recentOneXp = createStoredPlayer({
+                name: 'RecentOneXp',
+                real_name: 'RecentOneXp',
+                exp: 1,
+                drag_kills: 0,
+                on_now: false,
+                time: 15,
+            });
+
+            harness.queueKeys('\r');
+            await harness.context.dailyMaint.runDailyMaint();
+
+            const deleted = harness.context.storage.getPlayer(oldOneXp.Record) as LoadedPlayerRecord | null;
+            const kept = harness.context.storage.getPlayer(recentOneXp.Record) as LoadedPlayerRecord | null;
+            expect(deleted?.name).toBe('X');
+            expect(deleted?.real_name).toBe('X');
+            expect(kept?.name).toBe('RecentOneXp');
+            expect(kept?.real_name).toBe('RecentOneXp');
+        });
+
+        test('deletes 1 XP players on the next cleanup when del_1xp_days is 0', async () => {
+            harness = TestHarness.create();
+            restoreRunDailyMaint();
+            harness.context.dailyMaint.setIgmMaintHook(async () => {});
+            useStoredPlayers();
+
+            harness.context.state!.days = 20;
+            harness.context.settings.del_1xp = true;
+            harness.context.settings.del_1xp_days = 0;
+
+            const oneXp = createStoredPlayer({
+                name: 'FreshOneXp',
+                real_name: 'FreshOneXp',
+                exp: 1,
+                drag_kills: 0,
+                on_now: false,
+                time: 20,
+            });
+
+            harness.queueKeys('\r');
+            await harness.context.dailyMaint.runDailyMaint();
+
+            const deleted = harness.context.storage.getPlayer(oneXp.Record) as LoadedPlayerRecord | null;
+            expect(deleted?.name).toBe('X');
+            expect(deleted?.real_name).toBe('X');
+        });
+
         test('hides inactive players instead of deleting them when configured', async () => {
             harness = TestHarness.create();
             restoreRunDailyMaint();

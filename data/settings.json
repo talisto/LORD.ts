@@ -3,6 +3,7 @@
   "delete_days": 15,
   "inactive_player_policy": "delete",
   "del_1xp": true,
+  "del_1xp_days": 0,
   "clean_mode": false,
   "win_deeds": 3,
   "tournament_enabled": false,

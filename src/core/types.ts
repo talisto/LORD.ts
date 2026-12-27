@@ -358,6 +358,7 @@ export interface Settings {
     data_dir: string;
     nochat: boolean;
     del_1xp: boolean;
+    del_1xp_days?: number;
     beef_up: boolean;
     olivia: boolean;
     funky_flowers: boolean;

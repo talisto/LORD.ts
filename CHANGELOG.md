@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Added `del_1xp_days` (`LORD_DEL_1XP_DAYS`) to set a separate inactivity grace period for deleting 1 XP players during daily maintenance. `0` keeps the existing behavior of deleting them at the next cleanup.
+
 - Added read-only mailbox summaries and cursor-based line retrieval for admin reporting. Exposed the web session lifetime for consistent session counts.
 
 - Game-over admin emails now send when the round is won (dragon or tournament) instead of waiting for a later login, fall back to `CONTACT_TO` when `SMTP_TO` is unset, and only write the `gameover_notified` dedup flag after a successful send. Missing SMTP configuration or a failed send no longer suppresses later notification attempts, and incomplete SMTP settings log a warning.
