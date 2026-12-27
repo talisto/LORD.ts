@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Authenticated game sessions advertise a public WebSocket channel for new daily log entries and visible character arrivals. Subscription controls stay separate from game input.
+
 ## [1.7.0] - 2026-12-27
 
 ### Gameplay mods: Lady 2.0 language and compiler

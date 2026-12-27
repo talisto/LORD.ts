@@ -1,5 +1,6 @@
 import { EventEmitter } from 'events';
 import * as path from 'path';
+import { HiddenPlayerPolicy } from '@lordts/core/HiddenPlayerPolicy';
 import Game from '@lordts/core/Game';
 import { GameExitError } from '@lordts/core/GameExitError';
 import { SessionManager } from '@lordts/core/net/SessionManager';
@@ -34,6 +35,67 @@ async function flushAsync(turns: number = 8): Promise<void> {
 }
 
 describe('SessionManager', () => {
+    test('public events are opt-in, in realm only, and separate from terminal input', async () => {
+        const storage = new SqliteStorage(':memory:');
+        const manager = new SessionManager(projectRoot, projectRoot, storage, {} as AuthManager);
+        let finish!: () => void;
+        const waiting = new Promise<void>(resolve => { finish = resolve; });
+        const start = jest.spyOn(Game.prototype, 'start').mockImplementation(() => waiting);
+        const conn = new TestConnection();
+        conn.supportsJsonMessages = true;
+        const adapter = new WebSocketSession();
+        const keys = jest.spyOn(adapter, 'deliverKeys');
+        const subscribe = () => conn.emit('message', Buffer.from('{"type":"subscribe","channel":"public"}'));
+        const received = () => conn.sendJson.mock.calls.map(([msg]) => msg)
+            .filter(msg => msg.type === 'channel_event').map(msg => msg.event);
+        const enter = (user: string, name: string, hidden = false) => {
+            const ctx = manager['activeContexts'].get(user)!;
+            const player = ctx.player!.playerNew()!;
+            ctx.player!.player = player;
+            player.name = name;
+            player.on_now = true;
+            player.put();
+            if (hidden) HiddenPlayerPolicy.hidePlayer(ctx.storage, player.Record, 1, 'test');
+            ctx.events.emitSystem('login', { player: name });
+            return ctx;
+        };
+        try {
+            manager.startSession(conn, adapter, 'reader', false, true);
+            subscribe();
+            enter('reader', 'Rowan');
+            expect(conn.sendJson).toHaveBeenCalledWith(expect.objectContaining({
+                event: 'login', channels: ['public'],
+            }));
+            manager.publicChannel.publish({ kind: 'news', text: 'early' });
+            expect(received()).toEqual([]);
+            subscribe();
+            subscribe();
+            manager.startSession(new TestConnection(), new WebSocketSession(), 'private-account', false);
+            const writer = enter('private-account', 'Elara');
+            writer.events.emitSystem('login');
+            manager.startSession(new TestConnection(), new WebSocketSession(), 'hidden', false);
+            enter('hidden', 'Invisible', true);
+            storage.appendLog('today', 'heading');
+            const text = '`2First\n`%Second';
+            await writer.log.logLine(text);
+            expect(storage.getLogLines('today')).toContain('  `2First\n  `%Second');
+            expect(received()).toEqual([{ kind: 'arrival', name: 'Elara' }, { kind: 'news', text }]);
+            conn.emit('message', '{"type":"unsubscribe","channel":"public"}');
+            await writer.log.logLine('muted');
+            subscribe();
+            conn.emit('message', '{"type":"ui_toggle","enabled":false}');
+            await writer.log.logLine('terminal');
+            expect(received()).toHaveLength(2);
+            expect(keys).not.toHaveBeenCalled();
+        } finally {
+            finish();
+            await flushAsync();
+            start.mockRestore();
+            manager.shutdown();
+            storage.close();
+        }
+    });
+
     test('handleAuth rejects new auth sessions while maintenance mode is active', () => {
         const sessionManager = new SessionManager(
             '/tmp/project',

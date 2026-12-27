@@ -197,7 +197,7 @@ export class SessionManager {
             const player = ctx.player?.player;
             if (!player?.on_now) return;
             entered = true;
-            if (player.name && !HiddenPlayerPolicy.isPlayerHidden(ctx.storage, player.Record)) {
+            if (player.name && HiddenPlayerPolicy.isVisiblePlayer(ctx.storage, player)) {
                 this.publicChannel.publish({ kind: 'arrival', name: player.name });
             }
         });
@@ -208,7 +208,8 @@ export class SessionManager {
         if (conn.supportsJsonMessages) {
             ctx.events.on((event) => {
                 if (conn.readyState === 1) {
-                    conn.sendJson({ type: 'game_event', ...event });
+                    const login = event.category === 'system' && event.event === 'login' && entered;
+                    conn.sendJson({ type: 'game_event', ...event, ...(login ? { channels: ['public'] } : {}) });
                 }
             });
         }
