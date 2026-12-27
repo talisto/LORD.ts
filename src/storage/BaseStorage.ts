@@ -13,7 +13,7 @@
 'use strict';
 
 import type { IRecordFile, IRecordData, RecordFieldDef } from './IRecordFile';
-import type { IStorage } from './IStorage';
+import type { IStorage, MailboxSummary, MailLine } from './IStorage';
 import { Player_Def, State_Def, normalizePlayerRecordAliases } from './RecordDefs';
 
 // ── DbRecordFile ────────────────────────────────────────────────────────
@@ -203,6 +203,29 @@ export abstract class BaseStorage implements IStorage {
     abstract authGetAllSessions(): Array<{ token: string; username: string; created_at: number }>;
 
     // Admin / reporting
+    // Flat-file backends already read the entire index. SQLite overrides both queries.
+    listMailboxes(): MailboxSummary[] {
+        const boxes = new Map<number, MailboxSummary>();
+        for (const row of this.listAllMail()) {
+            let box = boxes.get(row.to_record);
+            if (!box) {
+                box = { to_record: row.to_record, lines: 0, oldest: row.created_at, latest: row.created_at, lastId: row.id, senders: [] };
+                boxes.set(row.to_record, box);
+            }
+            box.lines++;
+            box.oldest = Math.min(box.oldest, row.created_at);
+            box.latest = Math.max(box.latest, row.created_at);
+            box.lastId = row.id;
+            const signature = /^`-(\d{3})$/.exec(row.line.trim());
+            if (signature && !box.senders.includes(Number(signature[1]))) box.senders.push(Number(signature[1]));
+        }
+        return [...boxes.values()];
+    }
+
+    readMailbox(toRecord: number, before: number, limit: number): MailLine[] {
+        return this.listAllMail().filter(row => row.to_record === toRecord && row.id < before).slice(-limit);
+    }
+
     abstract listAllMail(limit?: number): Array<{ id: number; to_record: number; line: string; created_at: number }>;
     abstract listAllConversations(): Array<{ name: string; content: string }>;
     abstract authListUsers(): Array<{ id: number; username: string; email: string | null; created_at: number }>;

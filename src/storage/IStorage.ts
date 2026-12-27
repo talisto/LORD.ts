@@ -37,6 +37,22 @@ export interface AuthStorageListUser {
     created_at: number;
 }
 
+export interface MailLine {
+    id: number;
+    to_record: number;
+    line: string;
+    created_at: number;
+}
+
+export interface MailboxSummary {
+    to_record: number;
+    lines: number;
+    oldest: number;
+    latest: number;
+    lastId: number;
+    senders: number[];
+}
+
 export interface IStorage extends IRecordFileFactory {
 
     /**
@@ -118,7 +134,11 @@ export interface IStorage extends IRecordFileFactory {
 
     // ========== ADMIN / REPORTING ==========
 
-    /** List all mail messages, most recent first. */
+    /** Pending lines grouped by recipient, without message bodies. */
+    listMailboxes(): MailboxSummary[];
+    /** Exclusive ID cursor. Select newest lines first and return them in reading order. */
+    readMailbox(toRecord: number, before: number, limit: number): MailLine[];
+    /** List retained mail lines in insertion order. */
     listAllMail(limit?: number): Array<{ id: number; to_record: number; line: string; created_at: number }>;
     /** Map of player record index → player name. */
     getPlayerNames(): Map<number, string>;

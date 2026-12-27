@@ -211,6 +211,10 @@ export class SynchronetStorage extends BaseStorage {
 
     // ========== ADMIN / REPORTING ==========
 
+    override listMailboxes() { return this._local.listMailboxes(); }
+    override readMailbox(toRecord: number, before: number, limit: number) {
+        return this._local.readMailbox(toRecord, before, limit);
+    }
     listAllMail(limit?: number) { return this._local.listAllMail(limit); }
 
     override getPlayerNames(): Map<number, string> {

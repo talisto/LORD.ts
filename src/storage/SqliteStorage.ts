@@ -16,6 +16,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { IRecordFile, RecordFieldDef } from './IRecordFile';
 import { BaseStorage, DbRecordFile } from './BaseStorage';
+import type { MailboxSummary, MailLine } from './IStorage';
 import { ModStore } from './ModStore';
 
 // ── Internal types ──────────────────────────────────────────────────────
@@ -535,6 +536,27 @@ export class SqliteStorage extends BaseStorage {
     }
 
     // ── Admin / reporting ───────────────────────────────────────────────
+
+    override listMailboxes(): MailboxSummary[] {
+        const rows = this.db.prepare(`
+            SELECT to_record, COUNT(*) AS lines, MIN(created_at) AS oldest,
+                   MAX(created_at) AS latest, MAX(id) AS lastId,
+                   GROUP_CONCAT(DISTINCT CASE WHEN marker GLOB char(96) || '-[0-9][0-9][0-9]'
+                       THEN CAST(substr(marker, 3) AS INTEGER) END) AS signatures
+            FROM (SELECT id, to_record, created_at, trim(line, char(9, 10, 13, 32)) AS marker FROM mail)
+            GROUP BY to_record
+        `).all() as Array<Omit<MailboxSummary, 'senders'> & { signatures: string | null }>;
+        return rows.map(({ signatures, ...box }) => ({
+            ...box, senders: signatures === null ? [] : signatures.split(',').map(Number),
+        }));
+    }
+
+    override readMailbox(toRecord: number, before: number, limit: number): MailLine[] {
+        return (this.db.prepare(`
+            SELECT id, to_record, line, created_at FROM mail
+            WHERE to_record = ? AND id < ? ORDER BY id DESC LIMIT ?
+        `).all(toRecord, before, limit) as MailLine[]).reverse();
+    }
 
     listAllMail(limit?: number): Array<{ id: number; to_record: number; line: string; created_at: number }> {
         const sql = limit && limit > 0

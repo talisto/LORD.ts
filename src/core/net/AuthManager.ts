@@ -53,7 +53,7 @@ export class AuthManager {
     /** When true, new registrations without an email address are rejected. */
     private requireEmail: boolean;
     /** How long a session token stays valid (7 days). */
-    private readonly SESSION_TTL = 7 * 24 * 60 * 60 * 1000; // 7 days
+    static readonly SESSION_TTL = 7 * 24 * 60 * 60 * 1000; // 7 days
     /** Maximum number of consecutive auth failures before a block is applied. */
     private readonly AUTH_FAILURE_LIMIT = 10;
     /** Sliding window length in which failures are counted. */
@@ -80,7 +80,7 @@ export class AuthManager {
         const nextSessions = new Map<string, Session>();
 
         for (const r of rows) {
-            if (now - r.created_at <= this.SESSION_TTL) {
+            if (now - r.created_at <= AuthManager.SESSION_TTL) {
                 nextSessions.set(r.token, { username: r.username, createdAt: r.created_at });
             } else {
                 this.storage.authDeleteSession(r.token);
@@ -332,7 +332,7 @@ export class AuthManager {
             return null;
         }
 
-        if (Date.now() - persisted.created_at > this.SESSION_TTL) {
+        if (Date.now() - persisted.created_at > AuthManager.SESSION_TTL) {
             this.storage.authDeleteSession(token);
             this.sessions.delete(token);
             return null;
