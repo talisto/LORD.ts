@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Game-over admin emails now send when the round is won (dragon or tournament) instead of waiting for a later login, fall back to `CONTACT_TO` when `SMTP_TO` is unset, and only write the `gameover_notified` dedup flag after a successful send. Missing SMTP configuration or a failed send no longer suppresses later notification attempts, and incomplete SMTP settings log a warning.
+
 - In Modern mode, `Output.sln()` and `Output.lln()` no longer hard-wrap prose to the terminal width, and trainer level speeches in `showTxt()` are emitted as one logical quote. Clients join terminal soft wraps and reflow pre-wrapped mail, announcements, daily news and Town Crier notices while preserving blank lines, lists, indentation, columns, dividers and colours. ANSI, RIP and Telnet output is unchanged.
 
 - In Modern mode, the Instructions screen prints all of `HINTS` in one pass and emits a single `instructions` prompt with a `\r` Back option; ANSI, RIP and Telnet keep the original paged `more` flow.

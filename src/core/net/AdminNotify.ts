@@ -7,10 +7,10 @@
  * to call even in installations without email support.
  *
  * A flag file at `flagPath` prevents duplicate notifications: the email is
- * sent only when the flag file does not yet exist.  The flag is created
- * immediately after a successful (or attempted) send so that subsequent
- * logins do not re-send.  Delete the flag file (or pass `force = true`) to
- * allow re-sending (e.g. after a game reset).
+ * sent only when the flag file does not yet exist.  The flag is created only
+ * after a successful send so that a missing configuration or transient SMTP
+ * failure can be retried on a later attempt.  Delete the flag file (or pass
+ * `force = true`) to allow re-sending (e.g. after a game reset).
  */
 
 import * as fs from 'fs';
@@ -31,11 +31,19 @@ function loadSmtpConfig(): SmtpConfig | null {
     const user = process.env.SMTP_USER;
     const pass = process.env.SMTP_PASS;
     const from = process.env.SMTP_FROM;
-    const to   = process.env.SMTP_TO;
+    // The root server uses CONTACT_TO as its admin recipient. Fall back to it
+    // so game-over notifications follow the same configuration as the contact
+    // form and password reset mail.
+    const to   = process.env.SMTP_TO || process.env.CONTACT_TO;
     if (!host || !user || !pass || !from || !to) return null;
     const port   = parseInt(process.env.SMTP_PORT   || '587', 10);
     const secure = process.env.SMTP_SECURE === 'true';
     return { host, port, secure, user, pass, from, to };
+}
+
+function smtpLoggingConfigured(): boolean {
+    return ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'SMTP_TO', 'CONTACT_TO']
+        .some(key => Boolean(process.env[key]));
 }
 
 /**
@@ -51,26 +59,21 @@ export async function sendGameOverNotification(
     winnerName: string,
     flagPath: string,
     force: boolean = false,
-): Promise<void> {
+): Promise<boolean> {
     // Check flag file to avoid sending on every subsequent login
     if (!force && fs.existsSync(flagPath)) {
-        return;
-    }
-
-    // Write the flag unconditionally so that a broken SMTP config doesn't
-    // spam the admin with error-retry attempts on every login.
-    try {
-        fs.writeFileSync(flagPath, new Date().toISOString() + '\n', { flag: 'w' });
-    } catch (_e) {
-        // If we cannot write the flag we still attempt the email, but log a
-        // warning so the operator knows something is off with file permissions.
-        console.error('[AdminNotify] Warning: could not write flag file:', flagPath);
+        return false;
     }
 
     const cfg = loadSmtpConfig();
     if (!cfg) {
-        // SMTP not configured - silently skip
-        return;
+        // Do not create the flag when mail is unavailable: once SMTP is
+        // configured the next attempt should still be able to send.
+        if (smtpLoggingConfigured()) {
+            console.warn('[AdminNotify] SMTP is not fully configured; skipping game-over email. ' +
+                'Set SMTP_HOST, SMTP_USER, SMTP_PASS, SMTP_FROM, and SMTP_TO (or CONTACT_TO).');
+        }
+        return false;
     }
 
     const transporter = nodemailer.createTransport({
@@ -112,8 +115,19 @@ export async function sendGameOverNotification(
             text: body,
         });
     } catch (err) {
-        // Non-fatal - game can still operate without email delivery
+        // Non-fatal - game can still operate without email delivery. Leave the
+        // flag absent so a later login can retry after the SMTP issue clears.
         const e = err as Error;
         console.error('[AdminNotify] Failed to send game-over email:', e.message);
+        return false;
     }
+
+    try {
+        fs.writeFileSync(flagPath, new Date().toISOString() + '\n', { flag: 'w' });
+    } catch (_e) {
+        // The email was delivered; log the flag problem so the operator knows
+        // duplicate suppression may not survive the next login.
+        console.error('[AdminNotify] Warning: could not write flag file:', flagPath);
+    }
+    return true;
 }

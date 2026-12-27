@@ -20,6 +20,7 @@ import { GameExitError } from './GameExitError';
 import { HiddenPlayerPolicy } from './HiddenPlayerPolicy';
 import { InactiveResurrectionPolicy } from './InactiveResurrectionPolicy';
 import { recordWinner } from './WinnerHistory';
+import { sendGameOverNotification } from './net/AdminNotify';
 import type { IStorage } from '@lordts/storage/IStorage';
 import type { IBattleCoordinator } from '@lordts/storage/IBattleCoordinator';
 
@@ -147,6 +148,10 @@ class DailyMaint {
         });
         this.state.latesthero = a[0].name;
         this.state.putState();
+        void sendGameOverNotification(
+            a[0].name,
+            this.fileUtils.runtimeFilePath('gameover_notified'),
+        );
         if ((this.player as unknown as Record<string, unknown>)['player'] != null) {
             this.player.on_now = false;
             this.player.put();
@@ -517,6 +522,10 @@ class DailyMaint {
             });
             this.state.latesthero = this.player.name;
             this.state.putState();
+            void sendGameOverNotification(
+                this.player.name,
+                this.fileUtils.runtimeFilePath('gameover_notified'),
+            );
             this.io.sclrscr();
             await this.io.sln();
             await this.io.sln();

@@ -203,9 +203,9 @@ All game settings use the `LORD_` prefix in SCREAMING_SNAKE_CASE. Server-level s
 | `SMTP_USER` | _(none)_ | SMTP authentication username |
 | `SMTP_PASS` | _(none)_ | SMTP authentication password |
 | `SMTP_FROM` | _(none)_ | Sender email address for notifications |
-| `SMTP_TO` | _(none)_ | Recipient email address for notifications |
+| `SMTP_TO` | _(none)_ | Recipient email address for notifications (falls back to `CONTACT_TO`) |
 
-**Note:** SMTP settings are currently used only to send a notification to the operator when the game ends. Configure these settings if you want to receive automated email alerts for game-end events.
+**Note:** SMTP settings are currently used only to send a notification to the operator when the game ends. Configure these settings if you want to receive automated email alerts for game-end events. The notification is attempted as soon as the round ends, with login checks as a fallback, and the dedup flag is only written after a successful send so missing configuration or transient SMTP failures can retry.
 
 ### Debug Session Logging
 

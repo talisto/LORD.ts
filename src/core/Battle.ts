@@ -29,6 +29,7 @@ import { Lazy } from '@lordts/util/Lazy';
 import { BankTransferAmountPolicy } from './BankTransferAmountPolicy';
 import { GameExitError } from './GameExitError';
 import { recordWinner } from './WinnerHistory';
+import { sendGameOverNotification } from './net/AdminNotify';
 import { PlayerIpHistoryPolicy } from './PlayerIpHistoryPolicy';
 import { PlayerRelationPolicy } from './PlayerRelationPolicy';
 import { PvpLootPolicy } from './PvpLootPolicy';
@@ -1611,6 +1612,10 @@ class Battle {
                 roundDays: this.state.days,
             });
             this.state.putState();
+            void sendGameOverNotification(
+                this.player.name,
+                this.fileUtils.runtimeFilePath('gameover_notified'),
+            );
             if (this.mods) await this.mods.observe('dragon.slain', this.player);
             await this.io.lln("`c`%** YOUR QUEST IS OVER **");
             await this.io.sln();
