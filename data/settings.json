@@ -1,6 +1,7 @@
 {
   "timeout": 900,
   "delete_days": 15,
+  "delete_warning_days": 3,
   "inactive_player_policy": "delete",
   "del_1xp": true,
   "del_1xp_days": 0,

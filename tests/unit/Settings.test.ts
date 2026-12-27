@@ -116,6 +116,12 @@ describe('Settings', () => {
             expect(settings.del_1xp_days).toBe(0);
         });
 
+        test('default settings have delete_warning_days as a number', () => {
+            const settings = loadSettings(DATA_DIR);
+            expect(typeof settings.delete_warning_days).toBe('number');
+            expect(settings.delete_warning_days).toBe(3);
+        });
+
         test('default settings have clean_mode as a boolean', () => {
             const settings = loadSettings(DATA_DIR);
             expect(typeof settings.clean_mode).toBe('boolean');
@@ -372,6 +378,11 @@ describe('Settings', () => {
         test('LORD_DEL_1XP_DAYS overrides the 1 XP deletion grace period', () => {
             const settings = loadSettingsWithEnv('LORD_DEL_1XP_DAYS', '7');
             expect(settings.del_1xp_days).toBe(7);
+        });
+
+        test('LORD_DELETE_WARNING_DAYS overrides the deletion warning lead time', () => {
+            const settings = loadSettingsWithEnv('LORD_DELETE_WARNING_DAYS', '5');
+            expect(settings.delete_warning_days).toBe(5);
         });
 
         test('LORD_ env var overrides a boolean setting (true)', () => {

@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Added `delete_warning_days` (`LORD_DELETE_WARNING_DAYS`, default `3`) to configure how many days before an inactivity deletion the web notification worker sends an opt-in warning email; `0` disables warnings.
+
 - Added `del_1xp_days` (`LORD_DEL_1XP_DAYS`) to set a separate inactivity grace period for deleting 1 XP players during daily maintenance. `0` keeps the existing behavior of deleting them at the next cleanup.
 
 - Added read-only mailbox summaries and cursor-based line retrieval for admin reporting. Exposed the web session lifetime for consistent session counts.

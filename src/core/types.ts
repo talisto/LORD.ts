@@ -349,6 +349,7 @@ export interface Settings {
     tournament_lays?: number;
     // Common settings fields from settings.json
     delete_days: number;
+    delete_warning_days?: number;
     res_days: number;
     inactive_resurrection_spread_minutes?: number;
     inactive_player_policy?: string;
