@@ -25,6 +25,13 @@ export interface MailDeliveryNotice extends MailMetadata {
     toRecord: number;
 }
 
+export interface MailOpenNotice {
+    toRecord: number;
+    lines: number;
+    letters: number;
+    challenges: number;
+}
+
 /*
  * Mail lines are displayed through Output.lw with extension processing. Lines
  * whose first code is an extension command are invisible instructions, while
@@ -52,6 +59,8 @@ function mailDisplayLines(lines: string[]): string[] {
 class Mail {
     /** Optional realtime delivery observer supplied by the session manager. */
     onDelivered?: (notice: MailDeliveryNotice) => void;
+    /** Optional mailbox read observer supplied by the session manager. */
+    onMailOpened?: (notice: MailOpenNotice) => void;
     isCurrentChallenge?: (record: number, id?: string) => boolean;
 
     constructor(
@@ -439,6 +448,17 @@ class Mail {
             const paged = lines.length >= this.io.rows - 1;
             this.storage.deleteMail(this.player.Record);
             if (!lines.length) return;
+            const challenges = lines.filter(line => line.startsWith('`o')).length;
+            try {
+                this.onMailOpened?.({
+                    toRecord: this.player.Record,
+                    lines: lines.length,
+                    letters: lines.length - challenges,
+                    challenges,
+                });
+            } catch (_e) {
+                // Activity observers must never interfere with reading mail.
+            }
             // Challenge prompts clear the terminal. Keep ordinary letters available
             // for the Modern reading panel after the duel has been resolved.
             const letters = this.modern ? lines.filter(line => !line.startsWith('`o')) : [];

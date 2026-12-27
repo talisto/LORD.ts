@@ -38,6 +38,7 @@ export type AuthDeps = {
     systemName?: string;
     startGameSession: (conn: IConnection, adapter: ISession, username: string, initialRip: boolean) => void;
     authManager: AuthManager;
+    onAuthEvent?: (event: 'login' | 'register', username: string) => void;
 };
 
 type TextIndex = Record<string, string[]>;
@@ -70,6 +71,7 @@ export class AuthHandler {
     private authManager: AuthManager;
     private systemName: string;
     private startGameSession: (conn: IConnection, adapter: ISession, username: string, initialRip: boolean) => void;
+    private onAuthEvent?: (event: 'login' | 'register', username: string) => void;
     private authIdleTimer: ReturnType<typeof setTimeout> | null = null;
     private cleanedUp = false;
     private projectRoot: string;
@@ -94,6 +96,7 @@ export class AuthHandler {
         this.authManager = deps.authManager;
         this.systemName = deps.systemName || 'The Realm';
         this.startGameSession = deps.startGameSession;
+        this.onAuthEvent = deps.onAuthEvent;
         this.projectRoot = projectRoot;
 
         const authAssets = AuthHandler.getAuthAssets(projectRoot);
@@ -621,6 +624,11 @@ export class AuthHandler {
                 }
 
                 if (username !== null) {
+                    try {
+                        this.onAuthEvent?.(choice === 'L' ? 'login' : 'register', username);
+                    } catch (_e) {
+                        // Activity observers must never interfere with authentication.
+                    }
                     const token = this.authManager.createSession(username);
                     const label = choice === 'L' ? 'Welcome back' : 'Account created! Welcome';
                     this.showSuccess('`2  ' + label + ', `%' + username + '`2!');

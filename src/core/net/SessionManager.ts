@@ -21,7 +21,9 @@ import { SessionLogger } from './SessionLogger';
 import { HiddenPlayerPolicy } from '../HiddenPlayerPolicy';
 import { DuelSession } from './DuelSession';
 import { returnKeyForPrompt, type ReturnPrompt } from './ReturnToTown';
-import type { MailDeliveryNotice } from '../Mail';
+import type { MailDeliveryNotice, MailOpenNotice } from '../Mail';
+import type { EconomyEvent, GameEvent } from '../GameEvents';
+import { activityName, activityText, type SessionActivityInput } from './SessionActivity';
 
 import * as Sentry from '@sentry/node';
 
@@ -58,7 +60,17 @@ interface TrackedPrompt extends ReturnPrompt {
 export interface SessionManagerOptions {
     /** Development switch that exposes the in-game god console on web sessions. */
     godModeEnabled?: boolean;
+    /** Optional observer for plain admin activity summaries. */
+    onActivity?: (activity: SessionActivityInput) => void;
 }
+
+interface SessionActivityState {
+    pvpOpponent?: string;
+    lastDeath?: string;
+    lastDeathAt?: number;
+}
+
+const formatCount = (value: number): string => value.toLocaleString('en-US');
 
 export class SessionManager {
     readonly publicChannel = new PublicChannel();
@@ -68,6 +80,7 @@ export class SessionManager {
     private idleMonitorInterval: ReturnType<typeof setInterval>;
     private maintenanceMode = false;
     private godModeEnabled: boolean;
+    private readonly onActivity?: (activity: SessionActivityInput) => void;
 
     /** Server idle timeout in milliseconds (15 minutes). */
     private readonly SERVER_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
@@ -87,6 +100,7 @@ export class SessionManager {
         options: SessionManagerOptions = {},
     ) {
         this.godModeEnabled = options.godModeEnabled === true;
+        this.onActivity = options.onActivity;
         // ── Session idle monitor ─────────────────────────────────────────
         // Check once per minute for sessions that haven't received input
         // in SERVER_IDLE_TIMEOUT_MS and forcibly close them.
@@ -134,6 +148,7 @@ export class SessionManager {
             systemName: process.env.LORD_SYSTEM_NAME || 'The Realm',
             startGameSession: (c, ioAdapter, username, rip) => this.startSession(c, ioAdapter, username, rip),
             authManager: this.authManager,
+            onAuthEvent: (event, username) => this._reportAuthActivity(event, username),
         }, this.projectRoot);
     }
 
@@ -196,11 +211,28 @@ export class SessionManager {
         const ctx = new GameContext(this.execDir, adapter, username, ripEnabled, remoteIp, nodeId, this.storage, uiEnabled, this.godModeEnabled, viewsEnabled);
         this.activeContexts.set(username, ctx);
         ctx.mail.onDelivered = notice => this._notifyMailDelivery(notice);
-        const duels = new DuelSession(ctx, record => this._onlineContext(record)?.onlineBattle.duels);
+        ctx.mail.onMailOpened = notice => this._reportMailOpened(notice);
+        const duels = new DuelSession(ctx, record => this._onlineContext(record)?.onlineBattle.duels,
+            activity => this._emitActivity(activity));
         ctx.onlineBattle.duels = duels;
         ctx.mail.isCurrentChallenge = (record, id) => duels.matches(record, id);
 
         let entered = false;
+        let leaveReported = false;
+        const activityState: SessionActivityState = {};
+        const sessionName = () => activityName(ctx.player?.player?.name) || activityName(username) || 'A warrior';
+        const reportLeave = (reason: string) => {
+            if (!entered || leaveReported) return;
+            leaveReported = true;
+            const name = sessionName();
+            this._emitActivity({
+                category: 'session',
+                type: 'logout',
+                actor: name,
+                summary: name + ' left the realm (' + this._exitReasonLabel(reason) + ')',
+                details: { username, reason, mode: this._activityMode(ctx) },
+            });
+        };
         let unsubscribe: (() => void) | undefined;
         const leaveChannel = () => {
             unsubscribe?.();
@@ -251,6 +283,8 @@ export class SessionManager {
         ctx.events.on(event => {
             if (event.category !== 'system') return;
             if (event.event === 'logout') {
+                const reason = typeof event.details?.reason === 'string' ? event.details.reason : 'quit';
+                reportLeave(reason);
                 entered = false;
                 resetControls();
                 leaveChannel();
@@ -259,10 +293,21 @@ export class SessionManager {
             const player = ctx.player?.player;
             if (!player?.on_now) return;
             entered = true;
+            leaveReported = false;
             if (player.name && HiddenPlayerPolicy.isVisiblePlayer(ctx.storage, player)) {
                 this.publicChannel.publish({ kind: 'arrival', name: player.name });
             }
+            const name = sessionName();
+            const mode = this._activityMode(ctx);
+            this._emitActivity({
+                category: 'session',
+                type: 'login',
+                actor: name,
+                summary: name + ' entered the realm (' + mode + ')',
+                details: { username, mode, node: nodeId },
+            });
         });
+        ctx.events.on(event => this._observeSessionActivity(ctx, username, event, activityState));
 
         // Wire game events to JSON-capable transports (WebSocket).
         // The GameEvents emitter fires synchronously; the listener forwards
@@ -390,13 +435,14 @@ export class SessionManager {
             resetControls();
             leaveChannel();
             duels.end('disconnected');
+            reportLeave('disconnected');
             console.log(`[session] ${username} disconnected`);
             ctx.markPlayerOffline();
             adapter.closeConnection();
         });
 
         // ── Run the game (async) ─────────────────────────────────────
-        void this._runGameLoop(ctx, adapter, conn, username, sessionLogger).finally(leaveChannel);
+        void this._runGameLoop(ctx, adapter, conn, username, sessionLogger, reportLeave).finally(leaveChannel);
     }
 
     private _onlineContext(record: number): GameContext | undefined {
@@ -407,13 +453,286 @@ export class SessionManager {
         }
     }
 
+    private _emitActivity(activity: SessionActivityInput): void {
+        if (!this.onActivity) return;
+        try {
+            this.onActivity({
+                ...activity,
+                ...(activity.actor ? { actor: activityText(activity.actor, 64) } : {}),
+                ...(activity.target ? { target: activityText(activity.target, 64) } : {}),
+                summary: activityText(activity.summary),
+            });
+        } catch (_e) {
+            // Admin activity observers must never affect gameplay.
+        }
+    }
+
+    private _activityMode(ctx: GameContext): string {
+        return ctx.modern ? 'Modern' : ctx.rip ? 'RIP' : 'ANSI';
+    }
+
+    private _activityActor(ctx: GameContext, username: string): string {
+        return activityName(ctx.player?.player?.name) || activityName(username) || 'A warrior';
+    }
+
+    private _activityPlayerName(record: unknown): string | undefined {
+        if (typeof record !== 'number' || !Number.isSafeInteger(record) || record < 0) return undefined;
+        try {
+            const data = this.storage.getRecord('players', record);
+            if (!data || typeof data.name !== 'string') return undefined;
+            const name = activityName(data.name);
+            return name && name !== 'X' ? name : undefined;
+        } catch (_e) {
+            return undefined;
+        }
+    }
+
+    private _exitReasonLabel(reason: string): string {
+        const labels: Record<string, string> = {
+            return: 'returned to menu',
+            quit: 'quit',
+            disconnected: 'disconnected',
+            death: 'died',
+            killed_today: 'already killed today',
+            fields: 'left the realm',
+            inn: 'went to the inn',
+            timeout: 'timed out',
+            maintenance: 'maintenance',
+            error: 'connection error',
+            exited: 'session ended',
+        };
+        const fallback = activityText(reason.replace(/_/g, ' '), 40) || 'session ended';
+        return labels[reason] ?? fallback;
+    }
+
+    private _reportAuthActivity(event: 'login' | 'register', username: string): void {
+        const name = activityName(username) || 'account';
+        if (event === 'register') {
+            this._emitActivity({
+                category: 'account', type: 'account_created', actor: name,
+                summary: 'New account ' + name + ' registered',
+                details: { username: name },
+            });
+            return;
+        }
+        this._emitActivity({
+            category: 'account', type: 'account_login', actor: name,
+            summary: 'Account ' + name + ' signed in',
+            details: { username: name },
+        });
+    }
+
+    private _reportMailOpened(notice: MailOpenNotice): void {
+        if (notice.letters <= 0) return;
+        const name = this._activityPlayerName(notice.toRecord) || 'A warrior';
+        this._emitActivity({
+            category: 'mail', type: 'mail_opened', actor: name,
+            summary: name + ' read their mail',
+            details: { toRecord: notice.toRecord, lines: notice.letters, challenges: notice.challenges },
+        });
+    }
+
     private _notifyMailDelivery(notice: MailDeliveryNotice): void {
+        if (notice.kind === 'mail') {
+            const from = activityName(notice.fromName) || this._activityPlayerName(notice.fromRecord) || 'System';
+            const to = this._activityPlayerName(notice.toRecord);
+            this._emitActivity({
+                category: 'mail', type: 'mail_sent', actor: from,
+                ...(to ? { target: to } : {}),
+                summary: to ? from + ' sent mail to ' + to : from + ' sent mail',
+                details: {
+                    ...(notice.fromRecord !== undefined ? { fromRecord: notice.fromRecord } : {}),
+                    toRecord: notice.toRecord,
+                },
+            });
+        }
         const ctx = this._onlineContext(notice.toRecord);
         if (!ctx?.modern || notice.kind === 'arrival') return;
         ctx.events.emitSocial(notice.kind === 'duel_challenge' ? 'duel_challenge' : 'mail_notice', {
             ...(notice.fromName ? { fromName: dispStr(notice.fromName).trim() } : {}),
             ...(notice.duelId ? { duelId: notice.duelId } : {}),
         });
+    }
+
+    private _rewardText(gold?: number, exp?: number): string {
+        const parts: string[] = [];
+        if (typeof gold === 'number' && gold > 0) parts.push(formatCount(gold) + ' gold');
+        if (typeof exp === 'number' && exp > 0) parts.push(formatCount(exp) + ' exp');
+        return parts.length ? ' (+' + parts.join(', ') + ')' : '';
+    }
+
+    private _reportEconomyActivity(event: EconomyEvent, actor: string, username: string, mode: string): void {
+        const amount = typeof event.amount === 'number' && Number.isFinite(event.amount)
+            ? Math.abs(event.amount) : undefined;
+        const item = activityName(event.item);
+        const target = activityName(event.details?.to) || undefined;
+        const amountText = amount !== undefined ? formatCount(amount) : '';
+        let summary = '';
+        switch (event.event) {
+            case 'purchase':
+                summary = actor + ' bought ' + (item || 'an item') + (amountText ? ' for ' + amountText + ' gold' : '');
+                break;
+            case 'sell':
+                summary = actor + ' sold ' + (item || 'an item') + (amountText ? ' for ' + amountText + ' gold' : '');
+                break;
+            case 'deposit':
+                summary = actor + ' deposited ' + amountText + ' gold';
+                break;
+            case 'withdraw':
+                summary = actor + ' withdrew ' + amountText + ' gold';
+                break;
+            case 'transfer':
+                summary = actor + ' transferred ' + amountText + ' gold' + (target ? ' to ' + target : '');
+                break;
+            case 'gold_gained':
+                summary = actor + ' gained ' + amountText + ' gold' + (item ? ' (' + item + ')' : '');
+                break;
+            case 'gold_lost':
+                summary = actor + ' lost ' + amountText + ' gold' + (item ? ' (' + item + ')' : '');
+                break;
+            case 'gem_gained':
+                summary = actor + ' gained ' + amountText + ' gems' + (item ? ' (' + item + ')' : '');
+                break;
+        }
+        if (!summary) return;
+        this._emitActivity({
+            category: 'economy', type: event.event, actor,
+            ...(target ? { target } : {}),
+            summary,
+            details: {
+                username, mode,
+                ...(amount !== undefined ? { amount } : {}),
+                ...(item ? { item } : {}),
+                ...(target ? { to: target } : {}),
+            },
+        });
+    }
+
+    private _observeSessionActivity(
+        ctx: GameContext,
+        username: string,
+        event: GameEvent,
+        state: SessionActivityState,
+    ): void {
+        if (!this.onActivity) return;
+        const actor = this._activityActor(ctx, username);
+        const mode = this._activityMode(ctx);
+        if (event.category === 'system') {
+            if (event.event === 'daily_maintenance') {
+                this._emitActivity({
+                    category: 'system', type: 'daily_maintenance',
+                    summary: 'Daily maintenance ran',
+                    details: { username },
+                });
+            } else if (event.event === 'game_over') {
+                const winner = activityName(event.details?.winner);
+                this._emitActivity({
+                    category: 'system', type: 'game_over',
+                    ...(winner ? { target: winner } : {}),
+                    summary: winner ? 'The game ended: ' + winner + ' won' : 'The game ended',
+                    details: { username },
+                });
+            }
+            return;
+        }
+        if (event.category === 'combat') {
+            if (event.event === 'encounter') {
+                state.pvpOpponent = event.enemy?.isPlayer
+                    ? activityName(event.enemy.name) || undefined : undefined;
+                return;
+            }
+            if (event.event === 'victory' || event.event === 'defeat' || event.event === 'flee') {
+                const enemy = activityName(event.enemy);
+                if (state.pvpOpponent) {
+                    const opponent = state.pvpOpponent;
+                    state.pvpOpponent = undefined;
+                    if (event.event === 'victory') {
+                        this._emitActivity({
+                            category: 'pvp', type: 'victory', actor, target: opponent,
+                            summary: actor + ' defeated ' + opponent + ' in an Online Duel' +
+                                this._rewardText(event.goldGained, event.expGained),
+                            details: {
+                                username, mode,
+                                gold: event.goldGained ?? 0,
+                                exp: event.expGained ?? 0,
+                            },
+                        });
+                    }
+                    return;
+                }
+                if (event.event === 'victory') {
+                    const target = enemy || 'an enemy';
+                    this._emitActivity({
+                        category: 'combat', type: 'victory', actor, target,
+                        summary: actor + ' defeated ' + target +
+                            this._rewardText(event.goldGained, event.expGained),
+                        details: {
+                            username, mode, enemy: target,
+                            gold: event.goldGained ?? 0,
+                            exp: event.expGained ?? 0,
+                        },
+                    });
+                }
+                return;
+            }
+            return;
+        }
+        if (event.category === 'player') {
+            if (event.event === 'death') {
+                const killedBy = activityName(event.details?.killedBy) || 'unknown causes';
+                const now = Date.now();
+                const signature = actor + '|' + killedBy;
+                if (state.lastDeath === signature && now - (state.lastDeathAt ?? 0) < 5000) return;
+                state.lastDeath = signature;
+                state.lastDeathAt = now;
+                state.pvpOpponent = undefined;
+                this._emitActivity({
+                    category: 'death', type: 'death', actor, target: killedBy,
+                    summary: killedBy === 'unknown causes'
+                        ? actor + ' died' : actor + ' was killed by ' + killedBy,
+                    details: { username, mode, killedBy },
+                });
+                return;
+            }
+            if (event.event === 'level_up') {
+                const level = typeof event.details?.level === 'number' ? event.details.level : undefined;
+                const trainer = activityName(event.details?.trainer);
+                this._emitActivity({
+                    category: 'player', type: 'level_up', actor,
+                    summary: actor + (level !== undefined ? ' reached level ' + level : ' leveled up') +
+                        (trainer ? ' at ' + trainer : ''),
+                    details: {
+                        username, mode,
+                        ...(level !== undefined ? { level } : {}),
+                        ...(trainer ? { trainer } : {}),
+                    },
+                });
+            }
+            return;
+        }
+        if (event.category === 'economy') {
+            this._reportEconomyActivity(event, actor, username, mode);
+            return;
+        }
+        if (event.category === 'social') {
+            if (event.event === 'marriage') {
+                const spouse = activityName(event.details?.spouse) || 'a spouse';
+                this._emitActivity({
+                    category: 'social', type: 'marriage', actor, target: spouse,
+                    summary: actor + ' married ' + spouse,
+                    details: { username, spouse },
+                });
+            } else if (event.event === 'divorce') {
+                const spouse = activityName(event.details?.spouse);
+                this._emitActivity({
+                    category: 'social', type: 'divorce', actor,
+                    ...(spouse ? { target: spouse } : {}),
+                    summary: spouse ? actor + ' divorced ' + spouse : actor + ' was divorced',
+                    details: { username, ...(spouse ? { spouse } : {}) },
+                });
+            }
+            return;
+        }
     }
 
     private _getPlayerStats(ctx: GameContext) {
@@ -507,7 +826,15 @@ export class SessionManager {
         adapter.deliverKeys(str);
     }
 
-    private async _runGameLoop(ctx: GameContext, adapter: ISession, conn: IConnection, username: string, sessionLogger: SessionLogger | null): Promise<void> {
+    private async _runGameLoop(
+        ctx: GameContext,
+        adapter: ISession,
+        conn: IConnection,
+        username: string,
+        sessionLogger: SessionLogger | null,
+        onLeave?: (reason: string) => void,
+    ): Promise<void> {
+        let leaveReason = 'exited';
         try {
             let exit: GameExitError | undefined;
             try {
@@ -520,16 +847,22 @@ export class SessionManager {
                 adapter.flush();
                 const reason = exit?.reason ?? (ctx.player?.player?.dead ? 'death' : undefined);
                 ctx.events.emitSystem('logout', reason ? { reason, text: stripBacktickCodes(exitText[reason]) } : {});
+                leaveReason = reason ?? 'quit';
+                onLeave?.(leaveReason);
+            } else {
+                leaveReason = 'disconnected';
             }
         } catch (e: unknown) {
             const error = e as Error;
             Sentry.captureException(error);
             console.error(`[session] ${username} error:`, error?.message || e);
+            leaveReason = 'error';
             if (conn.readyState === 1) {
                 conn.send('\r\n\x1b[1;31m*** Internal error: ' + (error?.message || e) + ' ***\x1b[0m\r\n');
             }
         } finally {
             ctx.onlineBattle.duels?.end('disconnected');
+            onLeave?.(leaveReason);
             if (ctx.onlineBattle.duels?.id && this.activeContexts.get(username) === ctx) ctx.onlineBattle.obCleanup();
             sessionLogger?.close();
             ctx.markPlayerOffline();

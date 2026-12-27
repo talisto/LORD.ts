@@ -13,6 +13,8 @@ originally created by Seth Able Robinson.
 
 - Mail delivery supplies sender and delivery metadata separately from mailbox content. Online Modern recipients receive `mail_notice` or `duel_challenge` events through `SessionManager`. Login announcements stay quiet.
 
+- Added an optional admin activity observer on `SessionManager` with plain summaries for logins, exits, auth events, mail delivery and reads, duels, deaths, combat victories, training and economy actions. The observer never receives mailbox bodies and works across Modern, ANSI and RIP sessions.
+
 - Modern `return_to_town` and `slaughter_target` controls require the current prompt serial and consume it once. Returning to town follows explicit menu exits and stops at a question, editor, fight, game or module.
 
 - Slaughter Other Players now uses the same visible rankings snapshot for the report and clickable roster. The game checks the selected warrior again before attacking and retains the normal confirmation prompt.

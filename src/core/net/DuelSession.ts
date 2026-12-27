@@ -3,6 +3,7 @@ import { dispStr } from '@lordts/util/Util';
 import type { GameContext } from '../GameContext';
 import type { GameEvent } from '../GameEvents';
 import { returnKeyForPrompt } from './ReturnToTown';
+import { activityName, type SessionActivityInput } from './SessionActivity';
 
 type Activity = 'forest_fight' | 'busy' | 'available';
 type End = 'declined' | 'withdrawn' | 'disconnected' | 'fled' | 'finished';
@@ -26,13 +27,29 @@ export class DuelSession {
     private activity: Activity = 'available';
     private forest = false;
 
-    constructor(private ctx: GameContext, private find: (record: number) => DuelSession | undefined) {
+    constructor(
+        private ctx: GameContext,
+        private find: (record: number) => DuelSession | undefined,
+        private onActivity?: (activity: SessionActivityInput) => void,
+    ) {
         ctx.events.on(event => this.observe(event));
     }
 
     get id(): string | undefined { return this.duel?.id; }
     get ended(): boolean { return !!this.duel?.end; }
     get accepted(): boolean { return this.duel?.phase === 'accepted'; }
+
+    private nameOf(side: DuelSession): string {
+        return activityName(side.ctx.player?.name) || 'A warrior';
+    }
+
+    private emitActivity(activity: SessionActivityInput): void {
+        try {
+            this.onActivity?.(activity);
+        } catch (_e) {
+            // Admin activity must never interfere with the duel.
+        }
+    }
 
     private notify(status: Status, extra: Record<string, unknown> = {}): void {
         const duel = this.duel;
@@ -74,6 +91,16 @@ export class DuelSession {
         if (!defender || defender === this || this.duel || defender.duel) return false;
         this.duel = defender.duel = { id: randomUUID(), challenger: this, defender, phase: 'pending' };
         defender.reportActivity();
+        const challengerName = this.nameOf(this);
+        const defenderName = this.nameOf(defender);
+        this.emitActivity({
+            category: 'pvp',
+            type: 'challenge',
+            actor: challengerName,
+            target: defenderName,
+            summary: challengerName + ' challenged ' + defenderName + ' to an Online Duel',
+            details: { duelId: this.duel.id },
+        });
         return true;
     }
 
@@ -94,6 +121,21 @@ export class DuelSession {
         this.duel.phase = 'accepted';
         this.duel.challenger.notify('accepted', { first: !defenderFirst });
         this.notify('accepted', { first: defenderFirst });
+        const defender = this.duel.defender;
+        const challenger = this.duel.challenger;
+        const defenderName = this.nameOf(defender);
+        const challengerName = this.nameOf(challenger);
+        this.emitActivity({
+            category: 'pvp',
+            type: 'accepted',
+            actor: defenderName,
+            target: challengerName,
+            summary: defenderName + ' accepted ' + challengerName + "'s Online Duel challenge",
+            details: {
+                duelId: this.duel.id,
+                first: defenderFirst ? defenderName : challengerName,
+            },
+        });
     }
 
     end(reason: End): void {
@@ -105,6 +147,37 @@ export class DuelSession {
         }
         // A defender who has not opened the messenger has no battle loop to unwind.
         if (duel.phase === 'pending') duel.defender.duel = undefined;
+        const actorName = this.nameOf(this);
+        const other = duel.challenger === this ? duel.defender : duel.challenger;
+        const otherName = this.nameOf(other);
+        if (reason === 'declined') {
+            this.emitActivity({
+                category: 'pvp', type: 'declined', actor: actorName, target: otherName,
+                summary: actorName + ' declined ' + otherName + "'s Online Duel challenge",
+                details: { duelId: duel.id },
+            });
+        } else if (reason === 'withdrawn') {
+            this.emitActivity({
+                category: 'pvp', type: 'withdrawn', actor: actorName, target: otherName,
+                summary: actorName + ' withdrew their Online Duel challenge to ' + otherName,
+                details: { duelId: duel.id },
+            });
+        } else if (reason === 'fled') {
+            this.emitActivity({
+                category: 'pvp', type: 'fled', actor: actorName, target: otherName,
+                summary: actorName + ' fled the Online Duel against ' + otherName,
+                details: { duelId: duel.id },
+            });
+        } else if (reason === 'disconnected') {
+            const accepted = duel.phase === 'accepted';
+            this.emitActivity({
+                category: 'pvp', type: 'disconnected', actor: actorName, target: otherName,
+                summary: accepted
+                    ? actorName + ' disconnected during an Online Duel against ' + otherName
+                    : actorName + ' disconnected and cancelled the Online Duel challenge with ' + otherName,
+                details: { duelId: duel.id, accepted },
+            });
+        }
     }
 
     leave(): void {
