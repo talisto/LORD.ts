@@ -119,6 +119,49 @@ describe('Modern UI menus', () => {
         expect(harness.outputContains('<MORE>')).toBe(true);
     });
 
+    test('Modern instructions print the whole handbook with one Back prompt while legacy still pages', async () => {
+        modern();
+        const lines = Array.from({ length: 60 }, (_, i) => `  Handbook line ${i + 1}`);
+        harness.context.txtindex.HINTS = lines;
+        harness.context.display.morechk = true;
+        const more = jest.spyOn(harness.context.display, 'moreNoMail');
+        const prompts: Array<{ promptId: string; options: Array<{ key: string; label: string }> }> = [];
+        harness.context.events.on(event => {
+            if (event.category === 'prompt') {
+                prompts.push({ promptId: event.promptId, options: event.options });
+            }
+        });
+        harness.queueKeys('\r');
+
+        await harness.context.display.instructions();
+
+        expect(harness.outputContains('Handbook line 1')).toBe(true);
+        expect(harness.outputContains('Handbook line 60')).toBe(true);
+        expect(harness.outputContains('<MORE>')).toBe(false);
+        expect(more).not.toHaveBeenCalled();
+        expect(prompts).toEqual([{
+            promptId: 'instructions',
+            options: [{ key: '\r', label: 'Back' }],
+        }]);
+        harness.cleanup();
+
+        harness = TestHarness.create();
+        harness.context.txtindex.HINTS = lines;
+        harness.context.display.morechk = true;
+        const legacyPrompts: string[] = [];
+        harness.context.events.on(event => {
+            if (event.category === 'prompt') legacyPrompts.push(event.promptId);
+        });
+        harness.queueKeys('\r', '\r', '\r', '\r');
+
+        await harness.context.display.instructions();
+
+        expect(harness.outputContains('Handbook line 60')).toBe(true);
+        expect(harness.outputContains('<MORE>')).toBe(true);
+        expect(legacyPrompts.length).toBeGreaterThan(1);
+        expect(legacyPrompts.every(id => id === 'more')).toBe(true);
+    });
+
     test('Shop catalogues, character classes, tavern prompts and Blackjack do not draw text menus', async () => {
         modern();
         harness.queueKeys('B', '0', 'R');

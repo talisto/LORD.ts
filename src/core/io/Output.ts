@@ -658,6 +658,14 @@ export class Output {
 
     async instructions(): Promise<void> {
         if (this.rip) await this.showRip("HINTS");
+        if (this.modern) {
+            // Modern clients show the whole handbook in a scrollable reading
+            // sheet, then return to the intro menu from one Back prompt.
+            await this.showTxt("HINTS");
+            this.requireIo.emitPrompt('instructions', [{ key: '\r', label: 'Back' }]);
+            await this.requireIo.getkey();
+            return;
+        }
         await this.showTxt("HINTS", true);
         await this.moreNoMail();
         await this.sln();
