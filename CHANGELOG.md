@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Character stats now group story items, notes and achievements into compact Journal sections, with story items labeled distinctly from ordinary possessions. Pack usage lines such as `Story items: 1 of 8 slots` are no longer shown; carried non-token and `TOKEN` items both appear as story items without exposing capacity counts. Terminal, RIP and Telnet output adds a `Journal` heading and section spacing, and the morning/return report keeps deliberate blank lines between sections. Locked achievements show only their name, status and points; their descriptions are omitted until earned.
+
 - Authenticated game sessions advertise a public WebSocket channel for new daily log entries and visible character arrivals. Subscription controls stay separate from game input.
 
 ## [1.7.0] - 2026-12-27

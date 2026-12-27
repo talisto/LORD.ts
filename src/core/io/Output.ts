@@ -890,21 +890,29 @@ export class Output {
             await this.sln();
         }
 
-        for (const line of extraStats) {
-            if (line.kind === 'text') {
-                await this.lln('`2' + line.text);
-            } else {
-                await this.lln('`2You are carrying `%' + line.name
-                    + (line.quantity > 1 ? '`2 x`0' + prettyInt(line.quantity) : '') + '`2.');
+        if (extraStats.length > 0) {
+            const items: { name: string; quantity: number }[] = [];
+            const notes: string[] = [];
+            for (const line of extraStats) {
+                if (line.kind === 'item') items.push(line);
+                else notes.push(line.text);
             }
+            await this.lln('`%Journal');
+            if (items.length > 0) await this.lln('`2  Story items:');
+            for (const item of items) {
+                await this.lln('`2    Story item: `%' + item.name
+                    + (item.quantity > 1 ? '`2 x`0' + prettyInt(item.quantity) : ''));
+            }
+            if (items.length > 0 && notes.length > 0) await this.sln();
+            for (const note of notes) await this.lln('`2  ' + note);
+            await this.sln();
         }
-        if (extraStats.length > 0) await this.sln();
         if (achievements) {
             await this.lln("`2Achievement Score: `0" + prettyInt(achievements.score) + "`2 / `0" + prettyInt(achievements.maxScore));
             for (const entry of achievements.entries) {
                 await this.lln("`" + (entry.earned ? '2' : '5') + (entry.earned ? '[Earned] ' : '[Locked] ')
                     + '`0' + entry.name + '`2 (' + prettyInt(entry.score) + ' points)');
-                if (entry.description) await this.lln('  `0' + entry.description);
+                if (entry.earned && entry.description) await this.lln('  `0' + entry.description);
             }
             await this.sln();
         }

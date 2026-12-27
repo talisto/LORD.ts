@@ -807,11 +807,9 @@ export class ModHost {
         };
         const shared = this.readShared();
         const lines: ExtraStatLine[] = [];
-        let carriedStacks = 0;
         for (const mod of this.registry.mods) {
             const progress = progressFor(actor, mod);
             if (!progress) continue;
-            carriedStacks += this.modStacks(mod, progress);
             const entries = mod.manifest.stats ?? [];
             if (entries.length === 0) continue;
             const context = this.contextFor(player, day, mod, shared);
@@ -828,9 +826,6 @@ export class ModHost {
                 const item = own(mod.manifest.items ?? {}, entry.item);
                 if (item) lines.push({ kind: 'item', name: substitute(item.name, context), quantity });
             }
-        }
-        if (carriedStacks > 0) {
-            lines.push({ kind: 'text', text: 'Story items: ' + carriedStacks + ' of ' + PACK_CAPACITY + ' slots' });
         }
         return lines;
     }
@@ -1027,12 +1022,13 @@ export class ModHost {
             const context = this.contextFor(player, day, mod, shared);
             const canCarry = (item: string): boolean => this.canCarry(actor, mod, progress, item);
             for (const achievement of declared) {
+                const earned = testCondition(achievement.when, mod, progress, canCarry, player, this.state, day, shared);
                 entries.push({
                     name: substitute(achievement.name, context),
-                    ...(achievement.description !== undefined
+                    ...(achievement.description !== undefined && earned
                         ? { description: substitute(achievement.description, context) } : {}),
                     score: achievement.score,
-                    earned: testCondition(achievement.when, mod, progress, canCarry, player, this.state, day, shared),
+                    earned,
                 });
             }
         }

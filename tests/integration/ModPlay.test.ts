@@ -965,8 +965,8 @@ describe('gameplay mods through core gameplay', () => {
         test.clearOutput();
         test.queueKeys('\r');
         await context.io.output.showStats();
-        expect(test.outputContains('You are carrying Silver Hart pin.')).toBe(true);
-        expect(test.outputContains('Story items: 1 of 8 slots')).toBe(true);
+        expect(test.outputContains('Story items:')).toBe(true);
+        expect(test.outputContains('Story item: Silver Hart pin')).toBe(true);
         expect(test.outputContains("The Silver Hart's Oath is complete.")).toBe(true);
         expect(test.outputContains('Achievement Score: 35 / 110')).toBe(true);
         expect(test.outputContains('[Earned] Friend of the Hart (20 points)')).toBe(true);
@@ -1305,18 +1305,17 @@ describe('gameplay mods through core gameplay', () => {
         setPackage({ sworn: true, resolved: false, epilogue: false, honor: 0 }, { dispatch: 1 });
         test.queueKeys('\r');
         await test.context.io.output.showStats();
-        expect(test.outputContains('You are carrying Sealed dispatch.')).toBe(true);
+        expect(test.outputContains('Story item: Sealed dispatch')).toBe(true);
         expect(test.outputContains("The Silver Hart's Oath")).toBe(false);
+        expect(test.outputContains("Accept the wounded ranger's sealed dispatch.")).toBe(false);
         expect(prompts.at(-1)?.view).toMatchObject({
             kind: 'character',
             data: { extraStats: [
                 { kind: 'item', name: 'Sealed dispatch', quantity: 1 },
-                { kind: 'text', text: 'Story items: 1 of 8 slots' },
             ] },
         });
         expect(readStats.call(null, test.context)?.extraStats).toEqual([
             { kind: 'item', name: 'Sealed dispatch', quantity: 1 },
-            { kind: 'text', text: 'Story items: 1 of 8 slots' },
         ]);
 
         setPackage({ sworn: true, resolved: true, epilogue: true, oath_complete: true, honor: 2 }, { pin: 1 });
@@ -1328,9 +1327,12 @@ describe('gameplay mods through core gameplay', () => {
         prompts.length = 0;
         test.queueKeys('\r');
         await test.context.io.output.showStats();
-        expect(test.outputContains('You are carrying Silver Hart pin.')).toBe(true);
+        expect(test.outputContains('Story item: Silver Hart pin')).toBe(true);
         expect(test.outputContains("The Silver Hart's Oath is complete.")).toBe(true);
         expect(test.outputContains('Achievement Score: 35 / 110')).toBe(true);
+        expect(test.outputContains("Accept the wounded ranger's sealed dispatch.")).toBe(true);
+        expect(test.outputContains('Count two Forest victories for the Silver Hart.')).toBe(false);
+        expect(test.outputContains('[Locked] Warden of the Wood (10 points)')).toBe(true);
         expect(test.outputContains('Sealed dispatch')).toBe(false);
         expect(test.output).not.toContain("`%The Silver Hart's Oath`2");
         expect(prompts.at(-1)?.view).toMatchObject({
@@ -1338,7 +1340,6 @@ describe('gameplay mods through core gameplay', () => {
             data: { extraStats: [
                 { kind: 'item', name: 'Silver Hart pin', quantity: 1 },
                 { kind: 'text', text: "The Silver Hart's Oath is complete." },
-                { kind: 'text', text: 'Story items: 1 of 8 slots' },
             ], achievements: {
                 score: 35,
                 maxScore: 110,
@@ -1387,8 +1388,8 @@ describe('gameplay mods through core gameplay', () => {
         });
         test.queueKeys('\r');
         await test.context.io.output.showStats();
-        expect(test.outputContains('You are carrying Silver Hart pin.')).toBe(true);
-        expect(test.outputContains('Story items: 1 of 8 slots')).toBe(true);
+        expect(test.outputContains('Story item: Silver Hart pin')).toBe(true);
+        expect(test.outputContains('Story items:')).toBe(true);
         expect(test.outputContains("The Silver Hart's Oath is complete.")).toBe(true);
         expect(test.outputContains('Achievement Score: 30 / 110')).toBe(true);
         expect(test.output).not.toContain("`%The Silver Hart's Oath`2");
@@ -1457,7 +1458,7 @@ describe('gameplay mods through core gameplay', () => {
             expect(pauses).toHaveLength(1);
             expect(pauses[0].view).toMatchObject({ kind: 'character' });
             expect((pauses[0].view?.data as { extraStats?: unknown }).extraStats).toBeDefined();
-            expect(test.outputContains('You are carrying Silver Hart pin.')).toBe(true);
+            expect(test.outputContains('Story item: Silver Hart pin')).toBe(true);
         });
 
         test('a player with mod achievements gets a scrollable character report', async () => {
@@ -1943,7 +1944,7 @@ describe('gameplay mods through core gameplay', () => {
             expect(await mods!.observe('forest.event', player!)).toBe(false);
         });
 
-        test('shows pack usage with token stacks excluded from both numbers', async () => {
+        test('lists story items without showing pack usage', async () => {
             installPack([{
                 id: 'test.pack',
                 items: [
@@ -1962,16 +1963,18 @@ describe('gameplay mods through core gameplay', () => {
                 { kind: 'item', name: 'Item A', quantity: 1 },
                 { kind: 'item', name: 'Token', quantity: 1 },
                 { kind: 'text', text: 'Pack note.' },
-                { kind: 'text', text: 'Story items: 1 of 8 slots' },
             ]);
             test.context.display.morechk = true;
             test.queueKeys('\r');
             await test.context.io.output.showStats();
-            expect(test.outputContains('Story items: 1 of 8 slots')).toBe(true);
+            expect(test.outputContains('Story items:')).toBe(true);
+            expect(test.outputContains('Story item: Item A')).toBe(true);
+            expect(test.outputContains('Story item: Token')).toBe(true);
+            expect(test.outputContains('of 8 slots')).toBe(false);
 
             seedPackages(test, { 'test.pack': { tok: 1 } });
-            expect(mods!.stats(player!).some(line =>
-                line.kind === 'text' && line.text === 'Story items: 1 of 8 slots')).toBe(false);
+            expect(mods!.stats(player!).filter(line => line.kind === 'item').map(line => line.name))
+                .toEqual(['Token']);
         });
     });
 
