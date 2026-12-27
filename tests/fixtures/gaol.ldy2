@@ -1,0 +1,203 @@
+@verreq 500
+@#INSTALL
+@eventname "The Double Hanging"
+@authid town.gallows
+@version 1.0.0
+@stateversion 1
+
+@target TOWN.MENU gaol E "Enter the town gaol" DESTINATION YARD MODES ansi,ui
+@target FOREST.MENU drain E "Enter the gaol by the old drain" DESTINATION YARD MODES ansi,ui,rip
+@item book "Grist's second ledger" STACK 1
+@stamps heard watch caught open bluff lock fight free public quiet
+
+@enemy grist
+  @name "Grist the Turnkey"
+  @weapon "Iron key ring"
+  @hp 8 * &player.level + 24
+  @strength 3 * &player.level + 9
+  @death "Grist crumples against the bars, his keys clattering to the floor."
+@end
+
+@achievement open 5 "Picking Sides" "Open the condemned cell." WHEN &stamp.open
+@achievement rescue 10 "A Stay of Execution" "Get Nell out alive." WHEN &stamp.free
+@achievement public 15 "By the Book" "Prove who sold the pardons." WHEN &stamp.public
+@stats ITEM book
+@stats "Nell is locked in the town gaol. The old drain in the Forest leads under its wall." WHEN (&stamp.heard AND NOT &stamp.open)
+@stats "Nell is waiting in the gaol yard. Find proof or get her out." WHEN (&stamp.open AND NOT &stamp.free)
+@stats "Nell slipped the noose. The Watch is still looking for her." WHEN &stamp.quiet
+@stats "Nell walks free. The Watch owes you a very large refund." WHEN &stamp.public
+
+@#YARD
+@heading "The Double Hanging"
+@display
+`$TOWN GAOL`7   Visitors by appointment. Executions rain or shine.
+The old drain runs under the wall. You can still make out the faded sign:
+`!PARDONS SOLD HERE. NO REFUNDS.
+@enddisplay
+@menu DEFAULT Q
+  @option N "Answer the whisper at the barred window" NEXT NELL WHEN NOT &stamp.heard
+  @option W "Watch the changing of the guard" NEXT WATCH WHEN (&stamp.heard AND (NOT &stamp.watch OR &stamp.caught) AND NOT &stamp.open)
+  @option B "Bluff your way past Grist" NEXT BLUFF WHEN (&stamp.heard AND NOT &stamp.caught AND NOT &stamp.open)
+  @option F "Approach the cell door" NEXT GRIST WHEN (&stamp.heard AND NOT &stamp.open)
+  @option D "Slip into the records office" NEXT DESK WHEN (&stamp.open AND NOT &stamp.free AND &item.book < 1)
+  @option R "Decide how to get Nell out" NEXT ESCAPE WHEN (&stamp.open AND NOT &stamp.free)
+  @option L "Read the new notice on the wall" NEXT NOTICE WHEN &stamp.free
+  @option Q "Leave the gaol" EXIT
+@endmenu
+
+@#NELL
+@heading "One Neck, Two Ropes"
+@display
+Nell, the pie seller, pushes two scraps of paper through the bars.
+'I paid Grist for a pardon. Then my husband bought me another.'
+'Now Grist says they're forgeries. He means to hang me for both.'
+Both receipts carry the same seal, and both bear Grist's greasy thumbprint.
+`!'He keeps a second ledger in the records office. Get me out and I'll show you where.'
+@enddisplay
+@menu DEFAULT Q
+  @option H "Help Nell" DO
+    @stamp heard
+    @result "Nell pulls a spare guard's coat from under the straw. 'My husband brought it in with the pie delivery. Don't ask about the boots.'"
+  @end
+  @option Q "Leave the gaol" EXIT
+@endmenu
+
+@#WATCH
+@heading "The Night Shift"
+@display
+A relief guard knocks at the gate. Grist opens the hatch.
+'What does a dead man owe the King?' Grist asks.
+The guard turns out his purse. One copper drops into Grist's palm.
+'One last copper,' the guard says.
+Grist grins, pockets the coin, and hands over the key ring. 'Your turn to mind the keys.'
+@enddisplay
+@menu DEFAULT Q
+  @option S "Study the exchange" DO WHEN NOT &stamp.caught
+    @stamp watch
+    @result "You wait until Grist hands over the keys and leaves the gate. Now you know the challenge. The coat fits, if you don't breathe."
+  @end
+  @option A "Shout that the relief guard owes another copper" DO WHEN &stamp.caught
+    @stamp open
+    @result "You shout that the relief guard forgot the dead man's copper. Grist bolts after him. The relief guard left the key ring in the gate lock. You snatch it and open Nell's cell."
+  @end
+  @option B "Back to the yard" BACK
+  @option Q "Leave the gaol" EXIT
+@endmenu
+
+@#BLUFF
+@heading "Your Turn on Watch"
+@display
+You pull the guard's coat tight and rap on the gate.
+Grist opens the hatch and squints at you. 'What does a dead man owe the King?'
+@enddisplay
+@menu DEFAULT Q
+  @option N "Nothing. He's dead." DO
+    @stamp caught
+    @result "'A dead man owes the ferryman,' Grist growls. 'And you're no guard.' He tears the coat off you. You'll need a distraction or a fight."
+  @end
+  @option C "One last copper" DO
+    @stamp open
+    @stamp bluff
+    @result "You flip him a copper and add, 'Put it on my tab.' Grist laughs and tosses you the key ring. 'Mind the cell. I'm due a drink.' He heads for the Inn, and you unlock Nell's cell."
+  @end
+  @option T "His sword and his boots" DO
+    @stamp caught
+    @result "'A grave robber, more like,' Grist snarls. 'Guards don't rob the dead.' He snatches the coat. You'll need a distraction or a fight."
+  @end
+  @option B "Back away before he sees your face" BACK
+  @option Q "Leave the gaol" EXIT
+@endmenu
+
+@#GRIST
+@heading "The Man With the Keys"
+@display
+Grist dozes on a stool beside the cell door, one fist wrapped around an iron ring of keys.
+Nell slides a fishbone through the bars. 'Left over from lunch. Think you can turn the lock with it?'
+@enddisplay
+@menu DEFAULT Q
+  @option P "Pick the lock with a fishbone" DO WHEN (&stamp.heard AND &player.class = "thief" AND NOT &stamp.open)
+    @stamp open
+    @stamp lock
+    @result "Three little clicks. The lock turns. Nell grins. 'And here I thought I'd have to eat that.'"
+  @end
+  @option F "Fight Grist for the keys" DO
+    @battle grist
+    @stamp open
+    @stamp fight
+    @result "You pry the key ring from Grist's fist and unlock the cell. Nell steps out and tucks both receipts into her apron."
+  @end
+  @option B "Back to the yard" BACK
+  @option Q "Leave the gaol" EXIT
+@endmenu
+
+@#DESK
+@heading "The Records Office"
+@display
+Nell works the false bottom out of the staff drawer and lifts a little red ledger from beneath it.
+Two pardons sold to Nell. Forty more names. On the last page, in Grist's cramped hand: 'Bribes received. For my retirement.'
+@enddisplay
+@menu DEFAULT Q
+  @option T "Take the ledger" DO WHEN CANCARRY(book)
+    @giveitem book 1
+    @result "You tuck the ledger inside your cloak. 'The Town Crier will read anything for a pie,' says Nell. 'Give it to him and the whole square will hear every name.'"
+  @end
+  @option B "Back to the yard" BACK
+  @option Q "Leave the gaol" EXIT
+@endmenu
+
+@#ESCAPE
+@heading "Two Ways Out"
+@display
+The old drain leads out to the Forest. The front gate opens onto the square.
+'If we crawl out through the drain, I'll spend my life running. If we walk out the front gate, we'd better have proof.'
+@enddisplay
+@menu DEFAULT Q
+  @option M "March to the Crier with the ledger" DO WHEN &item.book >= 1
+    @takeitem book 1
+    @stamp public
+    @stamp free
+    @result "By the sixth name the crowd is chanting 'REFUND!' By the fortieth, the magistrate has bought Nell a pie and torn up both warrants."
+  @end
+  @option D "Take the drain and burn the evidence" DO WHEN &item.book >= 1
+    @takeitem book 1
+    @stamp quiet
+    @stamp free
+    @result "The ledger burns. By sunset you're sharing blackberry pie in the Forest with a woman who now has two death warrants to her name."
+  @end
+  @option S "Slip away through the drain for good" DO WHEN &item.book < 1
+    @stamp quiet
+    @stamp free
+    @result "Nell squeezes through the drain behind you. 'If anyone asks, I'm my own twin sister.' She opens a pie stall three towns over."
+  @end
+  @option B "Back to the yard" BACK
+  @option Q "Leave the gaol" EXIT
+@endmenu
+
+@#NOTICE
+@heading "By Order of the Magistrate"
+@display
+Someone has pasted a fresh notice over the old price list.
+@enddisplay
+@menu DEFAULT Q
+  @option R "Read the refund terms" NEXT REFUND WHEN &stamp.public
+  @option W "Read the wanted poster" NEXT WANTED WHEN &stamp.quiet
+  @option Q "Leave the gaol" EXIT
+@endmenu
+
+@#REFUND
+@display
+All victims may collect their money in person. Deceased claimants must present a note from their healer.
+Beneath it, Nell has added in chalk: 'I paid twice. Do I get two refunds?'
+@enddisplay
+@menu DEFAULT Q
+  @option Q "Leave the gaol" EXIT
+@endmenu
+
+@#WANTED
+@display
+WANTED: One pie seller. May be travelling with an identical twin.
+Someone has left a warm blackberry pie on the noticeboard ledge.
+@enddisplay
+@menu DEFAULT Q
+  @option Q "Leave the gaol" EXIT
+@endmenu

@@ -6,6 +6,9 @@
  * changes match expected behaviour for each forest event.
  */
 
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as util from '@lordts/util/Util';
 import { LdyExecutor } from '@lordts/core/lady/LdyExecutor';
 import { LdyManager } from '@lordts/core/lady/LdyManager';
 import { Lazy } from '@lordts/util/Lazy';
@@ -176,6 +179,42 @@ function makeManager(context: MockContext): LdyManager {
 }
 
 describe('LDY Forest Events - Integration', () => {
+
+    test('classic dispatcher rerolls once, loads GEM and saves exactly once', async () => {
+        const { context, output, player, io } = makeMockContext();
+        const roll = jest.spyOn(util, 'random').mockReturnValueOnce(1).mockReturnValueOnce(0).mockReturnValue(0);
+        try {
+            await makeManager(context).runForestEvent();
+            expect(roll.mock.calls).toEqual([[26], [4], [26]]);
+            expect(output.join('')).toContain('Fortune smiles, and you find a gem!');
+            expect(io.moreNoMail).toHaveBeenCalledTimes(1);
+            expect(player.gem).toBe(3);
+            expect(player.put).toHaveBeenCalledTimes(1);
+        } finally {
+            roll.mockRestore();
+        }
+    });
+
+    test('runtime dispatcher wins and nested classic choices keep first-key defaults', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lord-dispatch-'));
+        const { context, output, io, player } = makeMockContext();
+        context.ldyDirs = [dir, ...LDY_DIRS];
+        context.uiMode.mode = 'rip';
+        try {
+            fs.writeFileSync(path.join(dir, 'lord.ldy'), '@#LORD\r\n@runsub CUSTOM story.ldy\r\n');
+            fs.writeFileSync(path.join(dir, 'story.ldy'), [
+                '@#CUSTOM', '@verreq 408', '@unknown ignored', '@choice NY Stay?', '@set &Pge to +2',
+            ].join('\r\n'));
+            await makeManager(context).runForestEvent();
+            expect(io.showRip.mock.calls).toEqual([['W1']]);
+            expect(io.prompt.mock.calls[0].slice(2)).toEqual(['ldy_choice', expect.objectContaining({ defaultKey: 'N' })]);
+            expect(output.join('')).toContain('Stay?N');
+            expect(player.gem).toBe(4);
+            expect(player.put).toHaveBeenCalledTimes(1);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
 
     describe('GEM event (gem.ldy)', () => {
         test('should give the player +1 gem', async () => {

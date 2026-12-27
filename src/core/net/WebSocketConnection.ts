@@ -27,6 +27,7 @@ export class WebSocketConnection extends EventEmitter implements IConnection {
         this.ws.on('error', (err) => this.emit('error', err));
     }
 
+    get bufferedAmount() { return this.ws.bufferedAmount; }
     get readyState() { return this.ws.readyState; }
 
     // ── Message transport ───────────────────────────────────────────────

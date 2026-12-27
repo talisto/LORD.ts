@@ -8,3 +8,6 @@ docs/
 coverage/
 .env
 decompiler/
+data/mods.json
+data/.mods.lock
+data/.mods-*.tmp

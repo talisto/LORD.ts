@@ -18,6 +18,7 @@ import type Player from './Player';
 import type { DuelFighterView, DuelViewPhase, PromptViewInput } from './GameEvents';
 import { GameExitError } from './GameExitError';
 import { PvpLootPolicy } from './PvpLootPolicy';
+import type { ModHost } from './mods/ModHost';
 
 class OnlineBattle {
     /** Prevents the attacker from sending a second taunt message in the same exchange. */
@@ -33,6 +34,7 @@ class OnlineBattle {
         private _dailyMaint: Lazy<DailyMaint>,
         private _uiMode: UiMode,
         private _battleCoordinator: Lazy<IBattleCoordinator>,
+        private mods?: ModHost,
     ) {
         this.cantaunt = false;
     }
@@ -242,6 +244,7 @@ class OnlineBattle {
             this.player.on_now = false;
             this.player.put();
             this.io.events?.emitCombatEnd('defeat', op.name);
+            if (this.mods) await this.mods.observe('pvp.defeat', this.player);
             await this.io.moreNoMail();
             await this.io.deadScreen(op);
             await this.io.sln();
@@ -327,6 +330,7 @@ class OnlineBattle {
             const prevExp = this.player.exp;
             this.player.exp += parseInt(String(op.exp / 2), 10);
             this.io.events?.emitCombatEnd('victory', op.name, goldGained, this.player.exp - prevExp);
+            if (this.mods) await this.mods.observe('pvp.victory', this.player);
             this.battleCoordinator.doneOnlineBattle();
             this.player.put();
             await this.io.moreNoMail();

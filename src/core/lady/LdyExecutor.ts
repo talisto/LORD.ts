@@ -146,6 +146,7 @@ export class LdyExecutor {
      * Searches all configured LDY directories in order.
      */
     private _loadFile(filename: string): Map<string, LdyCommand[]> | null {
+        if (/\.ldy2$/i.test(filename)) throw new Error('Lady 2.0 requires the gameplay package loader');
         const key = filename.toLowerCase();
         if (this.fileCache.has(key)) {
             return this.fileCache.get(key) ?? null;
@@ -170,6 +171,19 @@ export class LdyExecutor {
             return null;
         }
 
+        // Check before parsing. The classic parser ignores lines before the first section
+        // and the classic executor treats version requirements as metadata.
+        let display = false;
+        for (const line of content.split(/\r\n?|\n/)) {
+            const directive = line.trim();
+            if (display) {
+                if (/^@enddisplay\b/i.test(directive)) display = false;
+            } else if (/^@display\b/i.test(directive)) {
+                display = true;
+            } else if (/^@verreq\s+500\b/i.test(directive)) {
+                throw new Error(filename + ': Lady 2.0 requires the gameplay package loader');
+            }
+        }
         const sections = parseLdyFile(content, filename);
         this.fileCache.set(key, sections);
         return sections;

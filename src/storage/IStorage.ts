@@ -50,7 +50,8 @@ export interface IStorage extends IRecordFileFactory {
     // Used by DbRecordFile internally and by admin interfaces.
 
     getRecord(tableName: string, index: number): Record<string, unknown> | null;
-    putRecord(tableName: string, index: number, data: Record<string, unknown>): void;
+    putRecord(tableName: string, index: number, data: Record<string, unknown>, reinitialized?: boolean): void;
+    resetRoundRecords?(reset: () => void): void;
     countRecords(tableName: string): number;
     nextIndex(tableName: string): number;
     getAllRecords(tableName: string): Array<{ idx: number; data: Record<string, unknown> }>;

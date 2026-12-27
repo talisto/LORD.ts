@@ -1,0 +1,24 @@
+@verreq 500
+@#INSTALL
+@eventname "The Last Arrow"
+@authid forest.last-arrow
+@version 1.0.0
+@stateversion 1
+@setting arrowChance NUMBER 12.5 MIN 0 MAX 100
+@stamps spared
+@target FOREST.VICTORY rescue OFFER ARROW CHANCE &config.arrowChance LIMIT 1 WEIGHT 1 WHEN NOT &stamp.spared
+@stats "A one-eyed poacher owes you his life." WHEN &stamp.spared
+
+@#ARROW
+@heading "The Last Arrow"
+@display
+A poacher lies pinned to an oak by his own arrow.
+"Before you ask," he says, "the rabbit got away."
+@enddisplay
+@menu DEFAULT L
+  @option C "Cut him loose" DO
+    @stamp spared
+    @result "He limps away, muttering something about taking up fishing."
+  @end
+  @option L "Leave him to explain it to the sheriff" EXIT
+@endmenu

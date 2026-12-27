@@ -14,6 +14,8 @@ import type IO from '../io/IO';
 import type Player from '../Player';
 import type { Settings } from '../types';
 import type { PromptViewInput, ShopItemView, ShopOfferView, ShopViewPhase } from '../GameEvents';
+import type { ModHost } from '../mods/ModHost';
+import type { HookId } from '../mods/Contract';
 
 interface PendingWeaponSale {
     weaponNum: number;
@@ -24,6 +26,7 @@ interface PendingWeaponSale {
 export class KingArthurs {
     private morechk: boolean;
     private pendingWeaponSale: PendingWeaponSale | null;
+    private pendingHook?: HookId;
 
     constructor(
         private io: IO,
@@ -31,6 +34,7 @@ export class KingArthurs {
         private _equipment: Lazy<Equipment>,
         private _player: Lazy<Player>,
         private _uiMode: UiMode,
+        private mods?: ModHost,
     ) {
         this.morechk = true;
         this.pendingWeaponSale = null;
@@ -181,6 +185,7 @@ export class KingArthurs {
         this.player.weapon = neww.name;
         this.player.gold += price;
         this.io.events?.emitEconomy('sell', price, oldw.name);
+        if (this.mods) this.pendingHook = 'weapons.sell';
         if (this.player.gold > 2000000000) {
             this.player.gold = 2000000000;
             await this.io.lln("Wow, you have a lot of money!", 0);
@@ -292,6 +297,7 @@ export class KingArthurs {
         this.player.gold -= price;
         this.player.str += neww.num;
         this.io.events?.emitEconomy('purchase', price, neww.name);
+        if (this.mods) this.pendingHook = 'weapons.purchase';
         if (this.player.str > 32000) {
             this.player.str = 32000;
         }
@@ -343,15 +349,23 @@ export class KingArthurs {
     }
 
     async prompt(): Promise<void> {
+        const commands = this.mods?.commands('weapons.menu', this.player) ?? [];
         if (!this.rip && !this.modern) {
             await this.io.sln();
             await this.io.lln("`2Current weapon: `0" + this.player.weapon);
             await this.io.lln("`5King Arthur's Weapons `8(B,S,Y,R)  (? for menu)");
+            for (const command of commands) {
+                await this.io.lln("`2(`0" + command.key + "`2) `0" + command.label);
+            }
         }
         this.io.emitPrompt('king_arthurs_menu', [
             { key: 'B', label: 'Buy Weapon' },
             { key: 'S', label: 'Sell Weapon' },
             { key: 'Y', label: 'Your Stats' },
+            ...commands.map(command => ({
+                key: command.key, label: command.label,
+                ...(command.landmark ? { landmark: command.landmark } : {}),
+            })),
             { key: 'R', label: 'Return' },
         ], undefined, undefined, this.shopView('king_arthurs_menu'));
     }
@@ -361,6 +375,7 @@ export class KingArthurs {
         let ch: string;
 
         this.pendingWeaponSale = null;
+        this.pendingHook = undefined;
 
         if (this.rip) {
             await this.io.showRip("ARTHUR");
@@ -369,10 +384,17 @@ export class KingArthurs {
         }
         this.io.sclrscr();
         await this.menu();
+        if (this.mods && await this.mods.offer('weapons.enter', this.player, 'town')) {
+            await this.menu();
+        }
 
         do {
             await this.prompt();
             ch = await this.io.commandPrompt();
+            if (this.mods && await this.mods.runCommand('weapons.menu', ch, this.player)) {
+                await this.menu();
+                continue;
+            }
             switch (ch) {
                 case "L":
                     if (this.rip) await this.io.showRip("ARTHUR3");
@@ -412,9 +434,17 @@ export class KingArthurs {
                     await this.menu();
                     break;
             }
+            if (this.mods && this.pendingHook) {
+                const hook = this.pendingHook;
+                this.pendingHook = undefined;
+                if (await this.mods.offer(hook, this.player)) {
+                    await this.menu();
+                }
+            }
         } while (!over);
 
         this.pendingWeaponSale = null;
+        if (this.mods) await this.mods.offer('weapons.leave', this.player, 'town');
     }
 }
 

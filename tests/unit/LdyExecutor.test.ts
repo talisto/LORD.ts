@@ -130,6 +130,27 @@ describe('LdyExecutor', () => {
         path.join(__dirname, '../../ldy/3rdparty'),
     ];
 
+    test('refuses Lady 2.0 by extension or header, including nested calls, before player changes', async () => {
+        const dir = mkdtempSync(path.join(tmpdir(), 'lady-version-'));
+        try {
+            const { context, player } = makeMockContext();
+            const exec = makeExecutor(context, [dir]);
+            const script = '@#START\n@set &Pge to +2\n@saveplayer';
+            writeFileSync(path.join(dir, 'new.ldy2'), script);
+            writeFileSync(path.join(dir, 'wrong.ldy'), '\uFEFF; note\r\n @VERREQ 500\r\n' + script);
+            writeFileSync(path.join(dir, 'nested.ldy'), '@#ENTRY\n@runsub START wrong.ldy');
+            writeFileSync(path.join(dir, 'old.ldy'), '; @verreq 500\n@#ENTRY\n@display\n@verreq 500\n@enddisplay');
+            await expect(exec.run('START', 'new.ldy2')).rejects.toThrow(/Lady 2.0/);
+            await expect(exec.run('START', 'wrong.ldy')).rejects.toThrow(/Lady 2.0/);
+            await expect(exec.run('ENTRY', 'nested.ldy')).rejects.toThrow(/Lady 2.0/);
+            await expect(exec.run('ENTRY', 'old.ldy')).resolves.toBe('ok');
+            expect(player.gem).toBe(2);
+            expect(player.put).not.toHaveBeenCalled();
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     describe('web choice labels', () => {
         test.each([
             ['A', 'Visit the map seller', 'Buy the map'],

@@ -15,11 +15,14 @@ import type Equipment from '../Equipment';
 import type IO from '../io/IO';
 import type Log from '../Log';
 import type Player from '../Player';
+import type { ModHost } from '../mods/ModHost';
 
 export class Turgons {
     private trainer: TrainerStats | null;
     private curlinenum: number;
     private morechk: boolean;
+    private pendingSession = false;
+    private sessionPromoted = false;
 
     constructor(
         private io: IO,
@@ -29,6 +32,7 @@ export class Turgons {
         private _battle: Lazy<Battle>,
         private _dailyMaint: Lazy<DailyMaint>,
         private _uiMode: UiMode,
+        private mods?: ModHost,
     ) {
         this.trainer = null;
         this.curlinenum = 1;
@@ -129,7 +133,7 @@ export class Turgons {
         return lines.join('\n');
     }
 
-    private async attackMaster(): Promise<void> {
+    private async attackMaster(): Promise<boolean> {
         let son: string;
         let mline: string;
 
@@ -148,7 +152,7 @@ export class Turgons {
             await this.io.lln("`2" + this.requireTrainer.name + " tells you.  You figure you will try again tomorrow.");
             await this.io.sln();
             await this.io.moreNoMail();
-            return;
+            return false;
         }
         if (this.player.exp < this.requireTrainer.need) {
             await this.io.sln("You are escorted down the hallway and into the battle arena.");
@@ -169,7 +173,7 @@ export class Turgons {
             await this.io.sln();
             await this.io.moreNoMail();
             this.player.seen_master = true;
-            return;
+            return true;
         }
         await this.io.lln("`2You enter the fighting arena, ready with your `0" + this.player.weapon + "`2.");
         await this.io.sln();
@@ -228,6 +232,7 @@ export class Turgons {
             await this.io.sln();
             await this.io.lln("`%YOU ARE NOW LEVEL " + prettyInt(this.player.level) + ".");
             this.io.events?.emitPlayer('level_up', { level: this.player.level, trainer: this.requireTrainer.name });
+            if (this.mods) this.sessionPromoted = true;
             await this.io.sln();
             mline = "`0" + this.player.name + " `2has beaten `%" + this.requireTrainer.name + "!";
             if (this.player.level === 12) {
@@ -245,6 +250,7 @@ export class Turgons {
             await this.dailyMaint.tournamentCheck();
             this.io.events?.emitCombatEnd('victory', this.requireTrainer.name);
         }
+        return true;
     }
 
     async menu(): Promise<void> {
@@ -270,11 +276,21 @@ export class Turgons {
             await this.io.more();
             return true;
         }
-        if (!this.rip && !this.modern) await this.io.lln("`2(Q,A,V,R)  (`0? for menu`2)");
+        const commands = this.mods?.commands('training.menu', this.player) ?? [];
+        if (!this.rip && !this.modern) {
+            await this.io.lln("`2(Q,A,V,R)  (`0? for menu`2)");
+            for (const command of commands) {
+                await this.io.lln("`2(`0" + command.key + "`2) `0" + command.label);
+            }
+        }
         this.io.emitPrompt('turgons_menu', [
             { key: 'Q', label: 'Question Master' },
             { key: 'A', label: 'Attack Master' },
             { key: 'V', label: 'View Heroes' },
+            ...commands.map(command => ({
+                key: command.key, label: command.label,
+                ...(command.landmark ? { landmark: command.landmark } : {}),
+            })),
             { key: 'R', label: 'Return' },
         ]);
         return false;
@@ -282,14 +298,42 @@ export class Turgons {
 
     async run(): Promise<void> {
         let ch: string;
+        this.pendingSession = false;
+        this.sessionPromoted = false;
 
         await this.menu();
+        if (this.mods && await this.mods.offer('training.enter', this.player, 'town')) {
+            if (this.player.dead) return;
+            await this.menu();
+        }
         do {
-            if (await this.prompt()) {
+            const finished = await this.prompt();
+            if (this.mods && this.pendingSession) {
+                this.pendingSession = false;
+                const promoted = this.sessionPromoted;
+                this.sessionPromoted = false;
+                let shown = false;
+                if (promoted && await this.mods.offer('training.promoted', this.player)) shown = true;
+                if (!this.player.dead && await this.mods.offer('training.turgon', this.player)) shown = true;
+                if (shown && !finished && !this.player.dead) {
+                    await this.menu();
+                    if (await this.prompt()) {
+                        if (this.mods) await this.mods.offer('training.leave', this.player, 'town');
+                        return;
+                    }
+                }
+            }
+            if (finished) {
+                if (this.mods) await this.mods.offer('training.leave', this.player, 'town');
                 return;
             }
 
             ch = await this.io.commandPrompt();
+            if (this.mods && await this.mods.runCommand('training.menu', ch, this.player)) {
+                if (this.player.dead) return;
+                await this.menu();
+                continue;
+            }
             switch (ch) {
                 case "Q":
                     await this.ask();
@@ -299,7 +343,7 @@ export class Turgons {
                 case "\r":
                     break;
                 case "A":
-                    await this.attackMaster();
+                    if (await this.attackMaster()) this.pendingSession = true;
                     if (this.rip) await this.menu();
                     break;
                 case "?":
@@ -316,6 +360,7 @@ export class Turgons {
                     break;
             }
         } while ("R\r".indexOf(ch) === -1);
+        if (this.mods) await this.mods.offer('training.leave', this.player, 'town');
     }
 }
 

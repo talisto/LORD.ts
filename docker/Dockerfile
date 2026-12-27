@@ -9,7 +9,7 @@ COPY package*.json ./
 
 # Copy all workspace package.json files so npm ci creates @lordts/* symlinks
 COPY src/util/package.json src/util/
-COPY src/db/package.json src/db/
+COPY src/storage/package.json src/storage/
 COPY src/door/package.json src/door/
 COPY src/igm/package.json src/igm/
 COPY src/core/package.json src/core/
@@ -59,6 +59,7 @@ COPY igm/ ./igm/
 # Copy data files (read-only assets)
 COPY data/ ./data/
 COPY ldy/ ./ldy/
+COPY mods/ ./mods/
 COPY CHANGELOG.md ./
 
 # Runtime directory is mounted as a volume

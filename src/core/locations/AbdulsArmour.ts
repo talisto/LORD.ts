@@ -13,6 +13,8 @@ import type IO from '../io/IO';
 import type Player from '../Player';
 import type { Settings, ArmourStats, UiMode } from '../types';
 import type { PromptViewInput, ShopItemView, ShopOfferView, ShopViewPhase } from '../GameEvents';
+import type { ModHost } from '../mods/ModHost';
+import type { HookId } from '../mods/Contract';
 
 interface PendingArmourSale {
     armourNum: number;
@@ -23,6 +25,7 @@ interface PendingArmourSale {
 export class AbdulsArmour {
     private morechk: boolean;
     private pendingArmourSale: PendingArmourSale | null;
+    private pendingHook?: HookId;
 
     constructor(
         private io: IO,
@@ -30,6 +33,7 @@ export class AbdulsArmour {
         private _equipment: Lazy<Equipment>,
         private _player: Lazy<Player>,
         private _uiMode: UiMode,
+        private mods?: ModHost,
     ) {
         this.morechk = true;
         this.pendingArmourSale = null;
@@ -236,6 +240,7 @@ export class AbdulsArmour {
                 this.player.gold -= price;
                 this.player.def += newa.num;
                 this.io.events?.emitEconomy('purchase', price, newa.name);
+                if (this.mods) this.pendingHook = 'armour.purchase';
                 // DIFF: Used to compare to 3200 and set to 32000!
                 if (this.player.def > 32000) {
                     this.player.def = 32000;
@@ -313,6 +318,7 @@ export class AbdulsArmour {
         this.player.arm_num = 0;
         this.player.gold += price;
         this.io.events?.emitEconomy('sell', price, olda.name);
+        if (this.mods) this.pendingHook = 'armour.sell';
         if (this.player.gold > 2000000000) {
             this.player.gold = 2000000000;
             await this.io.sln("Wow, you have a lot of money!", 0);
@@ -339,6 +345,7 @@ export class AbdulsArmour {
         let ch: string;
 
         this.pendingArmourSale = null;
+        this.pendingHook = undefined;
 
         if (this.rip) {
             await this.io.showRip("ABDUL");
@@ -346,19 +353,34 @@ export class AbdulsArmour {
             await this.io.getkey();
         }
         await this.menu();
+        if (this.mods && await this.mods.offer('armour.enter', this.player, 'town')) {
+            await this.menu();
+        }
 
         do {
+            const commands = this.mods?.commands('armour.menu', this.player) ?? [];
             if (!this.rip && !this.modern) {
                 await this.io.sln();
                 await this.io.lln("`2Current armour: `0" + this.player.arm);
                 await this.io.lln("`5Abduls Armour `8(B,S,Y,R)  (? for menu)");
+                for (const command of commands) {
+                    await this.io.lln("`2(`0" + command.key + "`2) `0" + command.label);
+                }
             }
             ch = await this.io.commandPrompt('abduls_armour_menu', [
                 { key: 'B', label: 'Buy Armour' },
                 { key: 'S', label: 'Sell Armour' },
                 { key: 'Y', label: 'Your Stats' },
+                ...commands.map(command => ({
+                    key: command.key, label: command.label,
+                    ...(command.landmark ? { landmark: command.landmark } : {}),
+                })),
                 { key: 'R', label: 'Return' },
             ], undefined, this.shopView('abduls_armour_menu'));
+            if (this.mods && await this.mods.runCommand('armour.menu', ch, this.player)) {
+                await this.menu();
+                continue;
+            }
             switch (ch) {
                 case "L":
                     this.io.sclrscr();
@@ -396,9 +418,17 @@ export class AbdulsArmour {
                     await this.menu();
                     break;
             }
+            if (this.mods && this.pendingHook) {
+                const hook = this.pendingHook;
+                this.pendingHook = undefined;
+                if (await this.mods.offer(hook, this.player)) {
+                    await this.menu();
+                }
+            }
         } while (!over);
 
         this.pendingArmourSale = null;
+        if (this.mods) await this.mods.offer('armour.leave', this.player, 'town');
     }
 }
 

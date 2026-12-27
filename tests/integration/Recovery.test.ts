@@ -81,4 +81,15 @@ describe('Recovery prompts', () => {
         expect(pauses[1].view?.data).not.toHaveProperty('revived');
         expect(pauses[2].view).toBeUndefined();
     });
+
+    test('mods off keeps classic stats pagination before the character report', async () => {
+        harness.context.mods = undefined;
+        harness.session.rows = 10;
+        harness.queueKeys('\r', '\r', '\r', '\r', '\r', '\r');
+        await harness.context.io.output.showStats();
+        expect(pauses.length).toBeGreaterThan(1);
+        expect(pauses[0].view).toBeUndefined();
+        expect(pauses.filter(pause => pause.view?.kind === 'character')).toHaveLength(1);
+        expect(pauses.at(-1)?.view).toMatchObject({ kind: 'character' });
+    });
 });

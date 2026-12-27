@@ -10,14 +10,18 @@ import type IO from '../io/IO';
 import type Player from '../Player';
 import type { UiMode } from '../types';
 import type { HealerReceiptView, HealerViewPhase, PromptViewInput } from '../GameEvents';
+import type { ModHost } from '../mods/ModHost';
+import type { Place } from '../mods/Contract';
 
 export class Healers {
     private pendingResult?: { receipt: HealerReceiptView; line: string };
+    private pendingHealed = false;
 
     constructor(
         private io: IO,
         private player: Player,
         private _uiMode: UiMode,
+        private mods?: ModHost,
     ) {}
 
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
@@ -72,6 +76,7 @@ export class Healers {
                 this.player.gold -= cost;
                 this.io.events?.emitPlayer('healed', { hp: need, cost });
                 this.io.events?.emitEconomy('gold_lost', cost, 'healing');
+                if (this.mods && need > 0 && cost > 0) this.pendingHealed = true;
                 ret = true;
             } else if (afford < need) {
                 this.player.hp += afford;
@@ -80,6 +85,7 @@ export class Healers {
                 this.player.gold -= cost;
                 this.io.events?.emitPlayer('healed', { hp: afford, cost });
                 this.io.events?.emitEconomy('gold_lost', cost, 'healing');
+                if (this.mods && afford > 0 && cost > 0) this.pendingHealed = true;
             }
         }
         await this.io.sln();
@@ -151,6 +157,7 @@ export class Healers {
                 this.pendingResult = { receipt: { operation: 'heal', healed: amt, cost: amt * price }, line: 'Done!' };
                 this.io.events?.emitPlayer('healed', { hp: amt,  cost: (amt * price)});
                 this.io.events?.emitEconomy('gold_lost', amt * price, 'healing');
+                if (this.mods && amt > 0 && amt * price > 0) this.pendingHealed = true;
             }
         }
     }
@@ -178,18 +185,30 @@ export class Healers {
         return false;
     }
 
-    async run(): Promise<void> {
+    async run(origin: Place = 'town'): Promise<void> {
         let ch: string;
 
         if (this.player.hp < 0) {
             this.player.hp = 1;
         }
+        this.pendingHealed = false;
+        const destination: Place = origin === 'forest' ? 'forest' : 'town';
 
         if (await this.menu()) {
+            if (this.mods) {
+                await this.mods.offer('healers.enter', this.player, origin);
+                await this.mods.offer('healers.leave', this.player, destination);
+            }
             return;
         }
+        if (this.mods && await this.mods.offer('healers.enter', this.player, origin)) {
+            if (this.player.dead) return;
+            await this.menu();
+        }
 
+        let done = false;
         do {
+            const commands = this.mods?.commands('healers.menu', this.player) ?? [];
             await this.io.withViewOutput(async () => {
                 await this.io.sln();
                 await this.io.lln("`3`2HitPoints: (`0" + prettyInt(this.player.hp) + " `2of`0 " + prettyInt(this.player.hp_max) + "`2)");
@@ -197,13 +216,27 @@ export class Healers {
                 await this.io.lln("`2Gold: `0" + prettyInt(this.player.gold));
                 await this.io.lln("`2(it costs `%" + prettyInt(5 * this.player.level) + "`2 to heal 1 hitpoint)");
                 await this.io.sln();
-                if (!this.rip && !this.modern) await this.io.lln("`5The Healers`2   (H,C,R)  (`0? for menu`2)");
+                if (!this.rip && !this.modern) {
+                    await this.io.lln("`5The Healers`2   (H,C,R)  (`0? for menu`2)");
+                    for (const command of commands) {
+                        await this.io.lln("`2(`0" + command.key + "`2) `0" + command.label);
+                    }
+                }
             });
             ch = await this.io.commandPrompt('healers_menu', [
                 { key: 'H', label: 'Heal All' },
                 { key: 'C', label: 'Heal Some' },
+                ...commands.map(command => ({
+                    key: command.key, label: command.label,
+                    ...(command.landmark ? { landmark: command.landmark } : {}),
+                })),
                 { key: 'R', label: 'Return' },
             ], undefined, this.healerView('healers_menu'));
+            if (this.mods && await this.mods.runCommand('healers.menu', ch, this.player)) {
+                if (this.player.dead) return;
+                await this.menu();
+                continue;
+            }
             switch (ch) {
                 case "1":
                     await this.io.sln();
@@ -225,17 +258,24 @@ export class Healers {
                     break;
                 case "?":
                     if (await this.menu()) {
-                        return;
+                        done = true;
                     }
                     break;
                 case "H":
                     if (await this.healAll()) {
-                        return;
+                        done = true;
                     }
                     break;
                 // DIFF: space used to continue without show HitPoints etc...
             }
-        } while ("RQ\r".indexOf(ch) === -1);
+            if (this.mods && this.pendingHealed) {
+                this.pendingHealed = false;
+                if (await this.mods.offer('healers.healed', this.player) && !done && !this.player.dead) {
+                    await this.menu();
+                }
+            }
+        } while (!done && "RQ\r".indexOf(ch) === -1);
+        if (this.mods) await this.mods.offer('healers.leave', this.player, destination);
     }
 }
 

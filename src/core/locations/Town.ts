@@ -1,3 +1,5 @@
+import type { ModHost } from '../mods/ModHost';
+import type { Place } from '../mods/Contract';
 /**
  * Town - The Town Square location for LORD
  * Refactored from Game.ts main() and related methods
@@ -32,6 +34,12 @@ import type Bank from './Bank';
 import type Player from '../Player';
 import type { Settings, UiMode, IGMPlace, User } from '../types';
 
+/** Town menu keys that hand control to a child location, with that location's place id. */
+const TOWN_DESTINATIONS: Record<string, Place> = {
+    F: 'forest', I: 'inn', Y: 'bank', H: 'healers', T: 'training',
+    K: 'weapons', A: 'armour', O: 'other', S: 'slaughter',
+};
+
 class Town {
     constructor(
         private io: IO,
@@ -59,6 +67,7 @@ class Town {
         private _log: Lazy<Log>,
         private _dailyMaint: Lazy<DailyMaint>,
         private _storage: Lazy<IStorage>,
+        private mods?: ModHost,
     ) {}
 
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
@@ -84,11 +93,15 @@ class Town {
     get storage(): IStorage { return this._storage.value; }
 
     private async prompt(): Promise<string> {
+        const commands = this.mods?.commands('town.menu', this.player) ?? [];
         if (!this.rip && !this.modern) {
             await this.io.sln();
             this.io.foreground(5);
             await this.io.lln("`%The Town Square  `8(? for menu)");
             await this.io.sln("(F,S,K,A,H,V,I,T,Y,L,W,D,C,O,X,M,P,Q)");
+            for (const command of commands) {
+                await this.io.lln("`2(`0" + command.key + "`2) `0" + command.label);
+            }
         }
         const menuOptions: PromptOption[] = [
             { key: 'F', label: 'Forest' },
@@ -108,6 +121,10 @@ class Town {
             ...(!this.modern ? [{ key: 'X', label: 'Expert Mode' }] : []),
             { key: 'M', label: 'Announcements' },
             { key: 'P', label: 'Players Online' },
+            ...commands.map(command => ({
+                key: command.key, label: command.label,
+                ...(command.landmark ? { landmark: command.landmark } : {}),
+            })),
             { key: 'Q', label: 'Quit' },
         ];
         return this.io.commandPrompt('main_menu', menuOptions);
@@ -143,6 +160,9 @@ class Town {
                     await this.io.lln(place.menu);
                 }
             }
+        }
+        for (const command of this.mods?.commands('other.menu', this.player) ?? []) {
+            await this.io.lln("`2(`0" + command.key + "`2) `0" + command.label);
         }
     }
 
@@ -194,14 +214,23 @@ class Town {
         }
         await this.mail.checkMail();
         const igmsec = new File(this.fileUtils.runtimeFilePath("igmsec.lrd"));
-        const placeOpts: PromptOption[] = oplaces.map(({ desc }, idx) => ({
+        const baseOpts: PromptOption[] = oplaces.map(({ desc }, idx) => ({
             key: String(idx + 1),
             label: stripBacktickCodes(desc) || `Place ${idx + 1}`,
             backtickLabel: desc,
         }));
-        placeOpts.push({ key: 'Q', label: 'Quit' }, { key: '?', label: 'Menu' });
         let ch: string;
         do {
+            const commands = this.mods?.commands('other.menu', this.player) ?? [];
+            const placeOpts: PromptOption[] = [
+                ...baseOpts,
+                ...commands.map(command => ({
+                    key: command.key, label: command.label,
+                    ...(command.landmark ? { landmark: command.landmark } : {}),
+                })),
+                { key: 'Q', label: 'Quit' },
+                { key: '?', label: 'Menu' },
+            ];
             if (!this.modern) {
                 await this.io.sln();
                 await this.io.lw("`2What's your pleasure? [`0Q`2] (`0? for menu`2) : `%", 2);
@@ -223,6 +252,11 @@ class Town {
                 if (ch === "\r") {
                     ch = "Q";
                 }
+            }
+            if (this.mods && await this.mods.runCommand('other.menu', ch, this.player)) {
+                await this._otherPlacesMenu(oplaces);
+                await this.mail.checkMail();
+                continue;
             }
             if (ch.search(/^[0-9]+$/) !== -1) {
                     if (this.fileUtils.fileExists(igmsec.name)) {
@@ -274,19 +308,29 @@ class Town {
 
         if (this.player.inn) {
             this.io.events?.emitNavigation('enter', 'red_dragon_inn');
-            await this.redDragonInn.run();
+            await this.redDragonInn.run('login');
             if (this.player.dead) {
                 return;
             }
         }
         this.io.events?.emitNavigation('enter', 'town');
-
+        if (this.mods) {
+            await this.mods.offer('town.enter', this.player, 'login');
+            await this.mods.offer('player.login', this.player);
+        }
         await this.menu();
         do {
             await this.io.checkRip("MAIN");
             this.io.foreground(5);
             await this.mail.checkMail();
             ch = await this.prompt();
+            if (this.mods && await this.mods.runCommand('town.menu', ch, this.player)) {
+                await this.menu();
+                await this.io.sln();
+                continue;
+            }
+            const destination = TOWN_DESTINATIONS[ch];
+            if (destination && this.mods) await this.mods.offer('town.leave', this.player, destination);
             switch (ch) {
                 case "V":
                     await this.io.showStats();
@@ -317,6 +361,7 @@ class Town {
                     await this.kingArthurs.run();
                     this.io.events?.emitNavigation('leave', 'king_arthurs');
                     this.io.events?.emitNavigation('enter', 'town');
+                    if (this.mods) await this.mods.offer('town.enter', this.player, 'weapons');
                     await this.menu();
                     break;
                 case "S":
@@ -327,7 +372,11 @@ class Town {
                     if (this.player.dead) {
                         quit = true;
                     }
-                    if (this.rip) await this.menu();
+                    if (this.mods && await this.mods.offer('town.enter', this.player, 'slaughter')) {
+                        await this.menu();
+                    } else if (this.rip) {
+                        await this.menu();
+                    }
                     await this.io.sln();
                     break;
                 case "A":
@@ -335,6 +384,7 @@ class Town {
                     await this.abdulsArmour.run();
                     this.io.events?.emitNavigation('leave', 'abduls_armour');
                     this.io.events?.emitNavigation('enter', 'town');
+                    if (this.mods) await this.mods.offer('town.enter', this.player, 'armour');
                     await this.menu();
                     await this.io.sln();
                     break;
@@ -343,7 +393,11 @@ class Town {
                     await this.turgons.run();
                     this.io.events?.emitNavigation('leave', 'turgons');
                     this.io.events?.emitNavigation('enter', 'town');
-                    if (this.rip) await this.menu();
+                    if (this.mods && await this.mods.offer('town.enter', this.player, 'training')) {
+                        await this.menu();
+                    } else if (this.rip) {
+                        await this.menu();
+                    }
                     await this.io.sln();
                     break;
                 case "W":
@@ -358,6 +412,9 @@ class Town {
                     break;
                 case "O":
                     await this._otherPlaces();
+                    if (this.mods && await this.mods.offer('town.enter', this.player, 'other')) {
+                        await this.menu();
+                    }
                     break;
                 case "F":
                     this.io.events?.emitNavigation('enter', 'forest');
@@ -368,6 +425,7 @@ class Town {
                         quit = true;
                         break;
                     }
+                    if (this.mods) await this.mods.offer('town.enter', this.player, 'forest');
                     await this.io.sln();
                     await this.menu();
                     break;
@@ -377,7 +435,11 @@ class Town {
                     this.io.events?.emitNavigation('leave', 'healers');
                     this.io.events?.emitNavigation('enter', 'town');
                     await this.io.sln();
-                    if (this.rip) await this.menu();
+                    if (this.mods && await this.mods.offer('town.enter', this.player, 'healers')) {
+                        await this.menu();
+                    } else if (this.rip) {
+                        await this.menu();
+                    }
                     break;
                 case "I":
                     this.io.events?.emitNavigation('enter', 'red_dragon_inn');
@@ -389,6 +451,7 @@ class Town {
                         await this.io.sln();
                         break;
                     }
+                    if (this.mods) await this.mods.offer('town.enter', this.player, 'inn');
                     await this.menu();
                     await this.io.sln();
                     break;
@@ -450,7 +513,11 @@ class Town {
                     this.io.events?.emitNavigation('leave', 'bank');
                     this.io.events?.emitNavigation('enter', 'town');
                     await this.io.sln();
-                    if (this.rip) await this.menu();
+                    if (this.mods && await this.mods.offer('town.enter', this.player, 'bank')) {
+                        await this.menu();
+                    } else if (this.rip) {
+                        await this.menu();
+                    }
                     break;
                 default:
                     await this.io.sln();

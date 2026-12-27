@@ -1,0 +1,440 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://lordts.local/schema/manifest.json",
+  "title": "LORD Lady 2.0 compiled manifest",
+  "definitions": {
+    "localId": {"type": "string", "minLength": 1, "maxLength": 48, "pattern": "^[a-z][a-z0-9_-]*$"},
+    "settingId": {"type": "string", "minLength": 1, "maxLength": 48, "pattern": "^[a-z][a-zA-Z0-9_-]*$"},
+    "packageId": {"type": "string", "minLength": 1, "maxLength": 96, "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)+$"},
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "sound": {"enum": ["coin", "confirm", "heal", "hit", "miss", "victory", "defeat"]},
+    "ripPanel": {"enum": ["default", "tall"]},
+    "landmark": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "w", "h"],
+      "properties": {
+        "x": {"type": "number", "minimum": 0, "maximum": 100},
+        "y": {"type": "number", "minimum": 0, "maximum": 100},
+        "w": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
+        "h": {"type": "number", "exclusiveMinimum": 0, "maximum": 100}
+      }
+    },
+    "text": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f`]*$"},
+    "lordText": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"},
+    "key": {"type": "string", "minLength": 1, "maxLength": 1, "pattern": "^[A-Z0-9]$"},
+    "grant": {"enum": ["scene", "menu", "state.self", "items.self", "combat", "world"]},
+    "scalar": {"oneOf": [{"type": "boolean"}, {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}]},
+    "conditionValue": {"oneOf": [{"type": "boolean"}, {"type": "number"}]},
+    "settingValue": {"oneOf": [{"type": "boolean"}, {"type": "number"}]},
+    "field": {
+      "oneOf": [{"type": "object", "additionalProperties": false, "required": ["type", "default"], "properties": {"type": {"enum": ["boolean"]}, "default": {"type": "boolean"}}}, {"type": "object", "additionalProperties": false, "required": ["type", "default", "min", "max"], "properties": {"type": {"enum": ["integer"]}, "default": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}, "min": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}, "max": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}}}]
+    },
+    "worldCounter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "default", "min", "max"],
+      "properties": {
+        "type": {"enum": ["integer"]},
+        "default": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647},
+        "min": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647},
+        "max": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}
+      }
+    },
+    "numberField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "default", "min", "max"],
+      "properties": {
+        "type": {"enum": ["number"]},
+        "default": {"type": "number"},
+        "min": {"type": "number"},
+        "max": {"type": "number"}
+      }
+    },
+    "settingField": {"oneOf": [{"$ref": "#/definitions/field"}, {"$ref": "#/definitions/numberField"}]},
+    "condition": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["all"], "properties": {"all": {"type": "array", "items": {"$ref": "#/definitions/condition"}, "minItems": 1, "maxItems": 16}}},
+        {"type": "object", "additionalProperties": false, "required": ["any"], "properties": {"any": {"type": "array", "items": {"$ref": "#/definitions/condition"}, "minItems": 1, "maxItems": 16}}},
+        {"type": "object", "additionalProperties": false, "required": ["not"], "properties": {"not": {"$ref": "#/definitions/condition"}}},
+        {"type": "object", "additionalProperties": false, "required": ["field", "eq"], "properties": {"field": {"type": "string", "minLength": 1, "maxLength": 48, "pattern": "^[a-z][a-z0-9_-]*$"}, "eq": {"$ref": "#/definitions/scalar"}}},
+        {"type": "object", "additionalProperties": false, "required": ["field", "gte"], "properties": {"field": {"type": "string", "minLength": 1, "maxLength": 48, "pattern": "^[a-z][a-z0-9_-]*$"}, "gte": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}}},
+        {"type": "object", "additionalProperties": false, "required": ["field", "lte"], "properties": {"field": {"type": "string", "minLength": 1, "maxLength": 48, "pattern": "^[a-z][a-z0-9_-]*$"}, "lte": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}}},
+        {"type": "object", "additionalProperties": false, "required": ["field", "gt"], "properties": {"field": {"type": "string", "minLength": 1, "maxLength": 48, "pattern": "^[a-z][a-z0-9_-]*$"}, "gt": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}}},
+        {"type": "object", "additionalProperties": false, "required": ["field", "lt"], "properties": {"field": {"type": "string", "minLength": 1, "maxLength": 48, "pattern": "^[a-z][a-z0-9_-]*$"}, "lt": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}}},
+        {"type": "object", "additionalProperties": false, "required": ["setting", "eq"], "properties": {"setting": {"$ref": "#/definitions/settingId"}, "eq": {"$ref": "#/definitions/conditionValue"}}},
+        {"type": "object", "additionalProperties": false, "required": ["setting", "gte"], "properties": {"setting": {"$ref": "#/definitions/settingId"}, "gte": {"type": "number"}}},
+        {"type": "object", "additionalProperties": false, "required": ["setting", "lte"], "properties": {"setting": {"$ref": "#/definitions/settingId"}, "lte": {"type": "number"}}},
+        {"type": "object", "additionalProperties": false, "required": ["setting", "gt"], "properties": {"setting": {"$ref": "#/definitions/settingId"}, "gt": {"type": "number"}}},
+        {"type": "object", "additionalProperties": false, "required": ["setting", "lt"], "properties": {"setting": {"$ref": "#/definitions/settingId"}, "lt": {"type": "number"}}},
+        {"type": "object", "additionalProperties": false, "required": ["stamp"], "properties": {"stamp": {"$ref": "#/definitions/localId"}}},
+        {"type": "object", "additionalProperties": false, "required": ["player"], "properties": {"player": {"enum": ["level", "exp", "hp", "hp_max", "str", "def", "cha", "gold", "bank", "gem", "kids", "drag_kills", "forest_fights", "pvp_fights", "pvp", "skillw", "skillm", "skillt", "levelw", "levelm", "levelt", "class", "married", "sex", "horse", "amulet", "fairy"]}, "min": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}, "max": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}, "eq": {"oneOf": [{"type": "boolean"}, {"enum": ["death-knight", "mystical", "thief"]}, {"enum": ["M", "F"]}]}}},
+        {"type": "object", "additionalProperties": false, "required": ["item", "countLt"], "properties": {"item": {"$ref": "#/definitions/localId"}, "countLt": {"type": "integer", "minimum": 0, "maximum": 4}}},
+        {"type": "object", "additionalProperties": false, "required": ["item", "countGte"], "properties": {"item": {"$ref": "#/definitions/localId"}, "countGte": {"type": "integer", "minimum": 0, "maximum": 4}}},
+        {"type": "object", "additionalProperties": false, "required": ["canCarry"], "properties": {"canCarry": {"$ref": "#/definitions/localId"}}},
+        {"type": "object", "additionalProperties": false, "required": ["day"], "properties": {"day": {"type": "object", "additionalProperties": false, "minProperties": 1, "properties": {"min": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}, "max": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}}}}},
+        {"type": "object", "additionalProperties": false, "required": ["world", "eq"], "properties": {"world": {"$ref": "#/definitions/localId"}, "eq": {"$ref": "#/definitions/scalar"}}},
+        {"type": "object", "additionalProperties": false, "required": ["world", "gte"], "properties": {"world": {"$ref": "#/definitions/localId"}, "gte": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}}},
+        {"type": "object", "additionalProperties": false, "required": ["world", "lte"], "properties": {"world": {"$ref": "#/definitions/localId"}, "lte": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}}},
+        {"type": "object", "additionalProperties": false, "required": ["world", "gt"], "properties": {"world": {"$ref": "#/definitions/localId"}, "gt": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}}},
+        {"type": "object", "additionalProperties": false, "required": ["world", "lt"], "properties": {"world": {"$ref": "#/definitions/localId"}, "lt": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}}},
+        {"type": "object", "additionalProperties": false, "required": ["claimed"], "properties": {"claimed": {"$ref": "#/definitions/localId"}}},
+        {"type": "object", "additionalProperties": false, "required": ["beacon"], "properties": {"beacon": {"const": true}}}
+      ]
+    },
+    "effect": {
+      "oneOf": [{"type": "object", "additionalProperties": false, "required": ["give", "qty"], "properties": {"give": {"$ref": "#/definitions/localId"}, "qty": {"type": "integer", "minimum": 1, "maximum": 3}}}, {"type": "object", "additionalProperties": false, "required": ["take", "qty"], "properties": {"take": {"$ref": "#/definitions/localId"}, "qty": {"type": "integer", "minimum": 1, "maximum": 3}}}, {"type": "object", "additionalProperties": false, "required": ["set", "value"], "properties": {"set": {"$ref": "#/definitions/localId"}, "value": {"$ref": "#/definitions/scalar"}}}, {"type": "object", "additionalProperties": false, "required": ["increment", "by"], "properties": {"increment": {"$ref": "#/definitions/localId"}, "by": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}}}, {"type": "object", "additionalProperties": false, "required": ["stamp"], "properties": {"stamp": {"$ref": "#/definitions/localId"}}}, {"type": "object", "additionalProperties": false, "required": ["gold"], "properties": {"gold": {"type": "integer", "minimum": -100000, "maximum": 100000, "not": {"const": 0}}}}, {"type": "object", "additionalProperties": false, "required": ["letter"], "properties": {"letter": {"type": "object", "additionalProperties": false, "required": ["subject", "body"], "properties": {"subject": {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f`]*$"}, "body": {"type": "string", "minLength": 1, "maxLength": 600, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f`]*$"}}}}}, {"type": "object", "additionalProperties": false, "required": ["world", "by"], "properties": {"world": {"$ref": "#/definitions/localId"}, "by": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647}}}, {"type": "object", "additionalProperties": false, "required": ["claim"], "properties": {"claim": {"$ref": "#/definitions/localId"}}}, {"type": "object", "additionalProperties": false, "required": ["beacon"], "properties": {"beacon": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f`]*$"}}}]
+    },
+    "enemyStat": {
+      "oneOf": [
+        {"type": "integer", "minimum": 1, "maximum": 32000},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stat", "multiplier", "offset"],
+          "properties": {
+            "stat": {"enum": ["level", "exp", "hp", "hp_max", "str", "def", "cha", "gold", "bank", "gem", "kids", "drag_kills", "forest_fights", "pvp_fights", "pvp", "skillw", "skillm", "skillt", "levelw", "levelm", "levelt"]},
+            "multiplier": {"type": "number", "minimum": 0, "maximum": 1000},
+            "offset": {"type": "number", "minimum": -32000, "maximum": 32000}
+          }
+        }
+      ]
+    },
+    "choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label"],
+      "properties": {
+        "key": {"$ref": "#/definitions/key"},
+        "label": {"$ref": "#/definitions/text"},
+        "when": {"$ref": "#/definitions/condition"},
+        "back": {"const": true},
+        "fight": {"$ref": "#/definitions/localId"},
+        "end": {"const": true},
+        "next": {"$ref": "#/definitions/localId"},
+        "effects": {"type": "array", "items": {"$ref": "#/definitions/effect"}, "minItems": 1, "maxItems": 16},
+        "result": {"$ref": "#/definitions/text"},
+        "ask": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["question"],
+          "properties": {
+            "question": {"$ref": "#/definitions/text"},
+            "number": {"const": true},
+            "match": {"type": "array", "items": {"$ref": "#/definitions/text"}, "minItems": 1, "maxItems": 8},
+            "store": {"$ref": "#/definitions/localId"},
+            "fail": {"$ref": "#/definitions/text"}
+          }
+        }
+      },
+      "oneOf": [{"required": ["back"]}, {"required": ["end"]}, {"required": ["next"]}, {"required": ["effects"]}],
+      "not": {"required": ["ask", "fight"]},
+      "dependencies": {"fight": ["effects"], "ask": ["effects", "result"], "effects": ["result"], "result": ["effects"]}
+    },
+    "sceneLine": {
+      "oneOf": [
+        {"$ref": "#/definitions/text"},
+        {"type": "object", "additionalProperties": false, "required": ["divider"], "properties": {"divider": {"const": true}}},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["any"],
+          "properties": {
+            "any": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 8,
+              "items": {"$ref": "#/definitions/lordText"}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["spans"],
+          "properties": {
+            "spans": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["text"],
+                "properties": {
+                  "text": {"$ref": "#/definitions/text"},
+                  "color": {"enum": ["blue", "green", "cyan", "red", "magenta", "gold", "white"]},
+                  "bold": {"type": "boolean"}
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "statEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "when": {"$ref": "#/definitions/condition"},
+        "text": {"$ref": "#/definitions/text"},
+        "item": {"$ref": "#/definitions/localId"}
+      },
+      "oneOf": [{"required": ["text"]}, {"required": ["item"]}]
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "choices", "default"],
+      "properties": {
+        "heading": {"$ref": "#/definitions/text"},
+        "text": {"type": "array", "items": {"$ref": "#/definitions/sceneLine"}, "minItems": 1, "maxItems": 12},
+        "choices": {"type": "array", "items": {"$ref": "#/definitions/choice"}, "minItems": 1, "maxItems": 8},
+        "default": {"$ref": "#/definitions/key"},
+        "sound": {"$ref": "#/definitions/sound"},
+        "artwork": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "dependencies": {"file": ["alt"], "alt": ["file"], "ripPanel": ["rip"]},
+          "properties": {
+            "file": {"type": "string", "pattern": "^art/[a-z0-9_-]{1,64}\\.webp$"},
+            "alt": {"$ref": "#/definitions/text"},
+            "ansi": {"type": "string", "pattern": "^art/[a-z0-9_-]{1,64}\\.ans$"},
+            "rip": {"type": "string", "pattern": "^art/[a-z0-9_-]{1,64}\\.rip$"},
+            "ripPanel": {"$ref": "#/definitions/ripPanel"}
+          }
+        }
+      }
+    },
+    "place": {"enum": ["login", "town", "forest", "inn", "darkcloak", "bank", "healers", "training", "weapons", "armour", "other", "slaughter"]},
+    "hook": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "on", "kind", "offer"],
+          "properties": {
+            "id": {"$ref": "#/definitions/localId"},
+            "on": {"enum": ["town.enter", "town.leave", "forest.enter", "forest.leave", "forest.victory", "forest.fled", "forest.event", "inn.enter", "inn.leave", "inn.bartender", "inn.bard", "inn.converse", "inn.violet", "darkcloak.enter", "darkcloak.leave", "darkcloak.bartender", "darkcloak.chance", "darkcloak.oldman", "darkcloak.gamble", "bank.enter", "bank.leave", "bank.deposit", "bank.withdraw", "bank.transfer", "healers.enter", "healers.leave", "healers.healed", "training.enter", "training.leave", "training.turgon", "training.promoted", "weapons.enter", "weapons.leave", "weapons.purchase", "weapons.sell", "armour.enter", "armour.leave", "armour.purchase", "armour.sell", "player.login", "player.married", "character.died", "dragon.slain", "mail.received", "pvp.victory", "pvp.defeat"]},
+            "kind": {"const": "offer"},
+            "when": {"$ref": "#/definitions/condition"},
+            "place": {"$ref": "#/definitions/place"},
+            "chancePercent": {
+              "oneOf": [{"type": "number", "minimum": 0, "maximum": 100}, {"type": "object", "additionalProperties": false, "required": ["setting"], "properties": {"setting": {"$ref": "#/definitions/settingId"}}}]
+            },
+            "limit": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["perCharacterDay"],
+              "properties": {"perCharacterDay": {"type": "integer", "minimum": 1, "maximum": 100}}
+            },
+            "offer": {"$ref": "#/definitions/localId"},
+            "weight": {"type": "integer", "minimum": 1, "maximum": 1000}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "on", "kind", "effects"],
+          "properties": {
+            "id": {"$ref": "#/definitions/localId"},
+            "on": {"enum": ["town.enter", "town.leave", "forest.enter", "forest.leave", "forest.victory", "forest.fled", "forest.event", "inn.enter", "inn.leave", "inn.bartender", "inn.bard", "inn.converse", "inn.violet", "darkcloak.enter", "darkcloak.leave", "darkcloak.bartender", "darkcloak.chance", "darkcloak.oldman", "darkcloak.gamble", "bank.enter", "bank.leave", "bank.deposit", "bank.withdraw", "bank.transfer", "healers.enter", "healers.leave", "healers.healed", "training.enter", "training.leave", "training.turgon", "training.promoted", "weapons.enter", "weapons.leave", "weapons.purchase", "weapons.sell", "armour.enter", "armour.leave", "armour.purchase", "armour.sell", "player.login", "player.married", "character.died", "dragon.slain", "mail.received", "pvp.victory", "pvp.defeat"]},
+            "kind": {"const": "observe"},
+            "when": {"$ref": "#/definitions/condition"},
+            "place": {"$ref": "#/definitions/place"},
+            "limit": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["perCharacterDay"],
+              "properties": {"perCharacterDay": {"type": "integer", "minimum": 1, "maximum": 100}}
+            },
+            "effects": {"type": "array", "items": {"$ref": "#/definitions/effect"}, "minItems": 1, "maxItems": 16}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "on", "kind", "scene"],
+          "properties": {
+            "id": {"$ref": "#/definitions/localId"},
+            "on": {"enum": ["town.enter", "town.leave", "forest.enter", "forest.leave", "forest.victory", "forest.fled", "forest.event", "inn.enter", "inn.leave", "inn.bartender", "inn.bard", "inn.converse", "inn.violet", "darkcloak.enter", "darkcloak.leave", "darkcloak.bartender", "darkcloak.chance", "darkcloak.oldman", "darkcloak.gamble", "bank.enter", "bank.leave", "bank.deposit", "bank.withdraw", "bank.transfer", "healers.enter", "healers.leave", "healers.healed", "training.enter", "training.leave", "training.turgon", "training.promoted", "weapons.enter", "weapons.leave", "weapons.purchase", "weapons.sell", "armour.enter", "armour.leave", "armour.purchase", "armour.sell", "player.login", "player.married", "character.died", "dragon.slain", "mail.received", "pvp.victory", "pvp.defeat"]},
+            "kind": {"const": "receive"},
+            "when": {"$ref": "#/definitions/condition"},
+            "place": {"$ref": "#/definitions/place"},
+            "limit": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["perCharacterDay"],
+              "properties": {"perCharacterDay": {"type": "integer", "minimum": 1, "maximum": 100}}
+            },
+            "scene": {"$ref": "#/definitions/localId"},
+            "weight": {"type": "integer", "minimum": 1, "maximum": 1000}
+          }
+        }
+      ]
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "on", "label", "key", "modes", "scene"],
+      "properties": {
+        "id": {"$ref": "#/definitions/localId"},
+        "on": {"enum": ["forest.menu", "town.menu", "inn.menu", "darkcloak.menu", "bank.menu", "healers.menu", "training.menu", "weapons.menu", "armour.menu", "other.menu"]},
+        "label": {"$ref": "#/definitions/text"},
+        "key": {"$ref": "#/definitions/key"},
+        "modes": {"type": "array", "items": {"enum": ["ansi", "rip", "ui"]}, "minItems": 1, "maxItems": 3, "uniqueItems": true},
+        "when": {"$ref": "#/definitions/condition"},
+        "destination": {"const": true},
+        "landmark": {"$ref": "#/definitions/landmark"},
+        "scene": {"$ref": "#/definitions/localId"}
+      },
+      "dependencies": {"destination": ["scene"]}
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "mods"],
+      "properties": {
+        "format": {"enum": [1]},
+        "policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "maxAutomaticOffersPerDay": {"type": "integer", "minimum": 0, "maximum": 100},
+            "automaticOffers": {"type": "boolean"},
+            "maxGoldGivenPerDay": {"type": "integer", "minimum": 0, "maximum": 1000000}
+          }
+        },
+        "mods": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path"],
+            "properties": {
+              "path": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^[^\\u0000-\\u001f\\u007f]+$"},
+              "settings": {
+                "type": "object",
+                "propertyNames": {"$ref": "#/definitions/settingId"},
+                "additionalProperties": {"$ref": "#/definitions/settingValue"},
+                "maxProperties": 128
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 64
+        }
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["api", "id", "version", "stateVersion", "title"],
+  "properties": {
+    "api": {"enum": [1]},
+    "id": {"$ref": "#/definitions/packageId"},
+    "version": {"$ref": "#/definitions/version"},
+    "stateVersion": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+    "title": {"$ref": "#/definitions/text"},
+    "grants": {"type": "array", "items": {"$ref": "#/definitions/grant"}, "minItems": 0, "maxItems": 6, "uniqueItems": true},
+    "settings": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/definitions/settingId"},
+      "additionalProperties": {"$ref": "#/definitions/settingField"},
+      "maxProperties": 128
+    },
+    "state": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/definitions/localId"},
+      "additionalProperties": {"$ref": "#/definitions/field"},
+      "maxProperties": 128
+    },
+    "world": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/definitions/localId"},
+      "additionalProperties": {"$ref": "#/definitions/worldCounter"},
+      "maxProperties": 32
+    },
+    "news": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text"],
+        "properties": {
+          "text": {"$ref": "#/definitions/text"},
+          "when": {"$ref": "#/definitions/condition"}
+        }
+      },
+      "minItems": 0,
+      "maxItems": 64
+    },
+    "items": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/definitions/localId"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "stack"],
+        "properties": {"name": {"$ref": "#/definitions/text"}, "stack": {"type": "integer", "minimum": 1, "maximum": 3}, "keepsake": {"$ref": "#/definitions/text"}, "token": {"const": true}}
+      },
+      "maxProperties": 128
+    },
+    "achievements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "score", "when"],
+        "properties": {
+          "id": {"$ref": "#/definitions/localId"},
+          "name": {"$ref": "#/definitions/text"},
+          "description": {"$ref": "#/definitions/text"},
+          "score": {"type": "integer", "minimum": 1, "maximum": 1000},
+          "when": {"$ref": "#/definitions/condition"}
+        }
+      },
+      "minItems": 0,
+      "maxItems": 64
+    },
+    "stamps": {
+      "type": "array",
+      "items": {"$ref": "#/definitions/localId"},
+      "minItems": 0,
+      "maxItems": 128,
+      "uniqueItems": true
+    },
+    "hooks": {"type": "array", "items": {"$ref": "#/definitions/hook"}, "minItems": 0, "maxItems": 64},
+    "stats": {"type": "array", "items": {"$ref": "#/definitions/statEntry"}, "minItems": 0, "maxItems": 64},
+    "enemies": {
+      "type": "object", "maxProperties": 32,
+      "propertyNames": {"$ref": "#/definitions/localId"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "weapon", "hp", "str", "death"],
+        "properties": {
+          "name": {"allOf": [{"$ref": "#/definitions/text"}], "type": "string", "maxLength": 32},
+          "weapon": {"allOf": [{"$ref": "#/definitions/text"}], "type": "string", "maxLength": 32},
+          "hp": {"$ref": "#/definitions/enemyStat"},
+          "str": {"$ref": "#/definitions/enemyStat"},
+          "death": {"$ref": "#/definitions/text"}
+        }
+      }
+    },
+    "scenes": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/definitions/localId"},
+      "additionalProperties": {"$ref": "#/definitions/scene"},
+      "maxProperties": 128
+    },
+    "commands": {"type": "array", "items": {"$ref": "#/definitions/command"}, "minItems": 0, "maxItems": 64}
+  }
+}

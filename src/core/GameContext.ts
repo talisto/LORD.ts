@@ -50,6 +50,7 @@ import Player from './Player';
 import Rankings from './Rankings';
 import State from './State';
 import Town from './locations/Town';
+import { ModHost } from './mods/ModHost';
 
 import type { IStorage } from '@lordts/storage/IStorage';
 import type { IBattleCoordinator } from '@lordts/storage/IBattleCoordinator';
@@ -204,6 +205,7 @@ export class GameContext implements IGameContext {
     town: Town;
     violet: Violet;
     ldyManager: LdyManager;
+    mods?: ModHost;
 
     // Tier 3: Depends on everything above
     game: Game;
@@ -388,17 +390,29 @@ export class GameContext implements IGameContext {
         this.io.events = this.events;
 
         this.log      = new Log(this.io, this.uiMode, this.fileUtils, this.settings, lazy(() => this.dailyMaint), lazy(() => this.requireState()), lazy(() => this.storage));
+        // State exists before Player so player helpers can safely require the
+        // shared state object during the rest of the bootstrap.
+        this.state    = new State(this.whitelist, lazy(() => this.player), lazy(() => this.storage));
+        this.mods = this.settings.mods_enabled === true
+            ? ModHost.open(this.storage, projectRoot, this.io, this.uiMode, this.state,
+                enemy => this.forest.fightQuestEnemy(enemy),
+                (player, letter) => this.mail.deliverLetter(player.Record, letter.subject, letter.body))
+            : undefined;
+        const mods = this.mods;
+        if (mods) {
+            this.io.output.setExtraStatsProvider(player => mods.stats(player));
+            this.io.output.setAchievementsProvider(player => mods.achievements(player));
+            this.io.output.setMods(mods);
+            this.log.setNewsProvider(() => mods.newsLines());
+        }
         this.mail     = new Mail(
             this.io, this.fileUtils, this.settings,
             this.uiMode,
             lazy(() => this.requireState()), lazy(() => this.requirePlayer()),
             lazy(() => this.mail), lazy(() => this.marriage), lazy(() => this.log), lazy(() => this.dailyMaint),
-            lazy(() => this.storage),
+            lazy(() => this.storage), mods,
         );
         this.rankings = new Rankings(this.io, this.uiMode, this.ver, lazy(() => this.requirePlayer()));
-        // State exists before Player so player helpers can safely require the
-        // shared state object during the rest of the bootstrap.
-        this.state    = new State(this.whitelist, lazy(() => this.player), lazy(() => this.storage));
         this.player   = new Player(
             this.io, this.user, this.fileUtils, this.settings,
             this.whitelist, this.mail,
@@ -407,9 +421,8 @@ export class GameContext implements IGameContext {
             lazy(() => this.storage), lazy(() => this.battleCoordinator),
         );
 
-        // Tier 2: Depends on io, player, mail, etc.
-        this.abdulsArmour = new AbdulsArmour(this.io, this.settings, lazy(() => this.equipment), lazy(() => this.requirePlayer()), this.uiMode);
-        this.bank         = new Bank(this.io, this.settings, this.uiMode, lazy(() => this.requirePlayer()), lazy(() => this.mail), lazy(() => this.ldyManager));
+        this.abdulsArmour = new AbdulsArmour(this.io, this.settings, lazy(() => this.equipment), lazy(() => this.requirePlayer()), this.uiMode, mods);
+        this.bank         = new Bank(this.io, this.settings, this.uiMode, lazy(() => this.requirePlayer()), lazy(() => this.mail), lazy(() => this.ldyManager), mods);
         this.bard         = new Bard(this.io, this.state, this.settings, lazy(() => this.mail), lazy(() => this.requirePlayer()), lazy(() => this.log), lazy(() => this.dailyMaint), this.uiMode, lazy(() => this.ldyManager));
         this.battle       = new Battle(
             this.io, this.fileUtils, this.settings, this.rankings,
@@ -417,7 +430,7 @@ export class GameContext implements IGameContext {
             lazy(() => this.battle), lazy(() => this.requirePlayer()),
             lazy(() => this.requireState()), lazy(() => this.log), lazy(() => this.mail),
             lazy(() => this.equipment), lazy(() => this.dailyMaint), lazy(() => this.igm), lazy(() => this.onlineBattle),
-            lazy(() => this.storage), lazy(() => this.battleCoordinator), this.monsterStats,
+            lazy(() => this.storage), lazy(() => this.battleCoordinator), this.monsterStats, mods,
         );
         this.blackjack    = new Blackjack(this.io, this.uiMode, lazy(() => this.requirePlayer()));
         this.dailyMaint   = new DailyMaint(
@@ -431,15 +444,15 @@ export class GameContext implements IGameContext {
             lazy(() => this.dailyMaint), lazy(() => this.blackjack), lazy(() => this.healers),
             lazy(() => this.redDragonInn), lazy(() => this.ldyManager),
             this.uiMode, this.whichCastle,
-            this.monsterStats, this.castles, lazy(() => this.storage),
+            this.monsterStats, this.castles, lazy(() => this.storage), mods,
         );
-        this.healers      = new Healers(this.io, this.requirePlayer(), this.uiMode);
+        this.healers      = new Healers(this.io, this.requirePlayer(), this.uiMode, mods);
         // IGM receives a Lazy<GameContext> because legacy JS IGMs expect the
         // full context object even though the rest of the engine avoids it.
         this.igm          = new IGM(this.io, this.baseDir, this.runtimeDir, this.fileUtils, this.settings, lazy(() => this.requirePlayer()), this.connection, lazy(() => this), lazy(() => this.storage));
         // Register the IGM maintenance hook so dailyMaint() can trigger IGM resets.
         this.dailyMaint.setIgmMaintHook(() => this.igm.runMaintenance());
-        this.kingArthurs  = new KingArthurs(this.io, this.settings, lazy(() => this.equipment), lazy(() => this.requirePlayer()), this.uiMode);
+        this.kingArthurs  = new KingArthurs(this.io, this.settings, lazy(() => this.equipment), lazy(() => this.requirePlayer()), this.uiMode, mods);
         this.marriage     = new Marriage(
             this.io, this.state, this.mail,
             lazy(() => this.requirePlayer()),
@@ -457,20 +470,20 @@ export class GameContext implements IGameContext {
             this.monsterStats,
             lazy(() => this.mail), lazy(() => this.requirePlayer()),
             lazy(() => this.log), lazy(() => this.dailyMaint),
-            this.uiMode, lazy(() => this.battleCoordinator),
+            this.uiMode, lazy(() => this.battleCoordinator), mods,
         );
         this.redDragonInn = new RedDragonInn(
             this.io, this.state, this.fileUtils, this.settings,
             lazy(() => this.mail), lazy(() => this.requirePlayer()), lazy(() => this.rankings),
             lazy(() => this.log), lazy(() => this.battle), lazy(() => this.bard), lazy(() => this.marriage),
             lazy(() => this.violet),
-            this.uiMode, lazy(() => this.ldyManager), lazy(() => this.storage),
+            this.uiMode, lazy(() => this.ldyManager), lazy(() => this.storage), mods,
         );
         this.turgons      = new Turgons(
             this.io,
             lazy(() => this.equipment), lazy(() => this.requirePlayer()), lazy(() => this.log),
             lazy(() => this.battle), lazy(() => this.dailyMaint),
-            this.uiMode,
+            this.uiMode, mods,
         );
         this.town         = new Town(
             this.io, this.state, this.fileUtils, this.settings, this.uiMode, this.user,
@@ -481,7 +494,7 @@ export class GameContext implements IGameContext {
             lazy(() => this.onlineBattle), lazy(() => this.bard), lazy(() => this.bank),
             lazy(() => this.marriage),
             lazy(() => this.mail), lazy(() => this.log), lazy(() => this.dailyMaint),
-            lazy(() => this.storage),
+            lazy(() => this.storage), mods,
         );
         this.ldyManager   = new LdyManager(
             this.ldyDirs, this.io, this.uiMode, this.settings,
@@ -499,6 +512,7 @@ export class GameContext implements IGameContext {
                 this.violet,
                 this.blackjack,
                 this.ldyManager,
+                mods,
             );
         }
 

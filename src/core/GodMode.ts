@@ -19,6 +19,8 @@ import type { Bard } from './locations/Bard';
 import type { Blackjack } from './locations/Blackjack';
 import type { Violet } from './locations/Violet';
 import type { LdyForestEvent, LdyManager } from './lady/LdyManager';
+import { HOOKS, PLACES, hookEntry, type Place } from './mods/Contract';
+import type { ModHost } from './mods/ModHost';
 
 interface GodFieldDescriptor {
     prop: string;
@@ -69,6 +71,7 @@ export default class GodMode {
         private violet: Violet,
         private blackjack: Blackjack,
         private ldyManager: LdyManager,
+        private mods?: ModHost,
     ) {
         this.fieldDescriptors = [
             // Merge persisted Player_Def fields with the runtime-only extras so
@@ -352,12 +355,16 @@ export default class GodMode {
         await this.io.lln('  `0random`2 - show queued random values');
         await this.io.lln('  `0random queue <v1> <v2> ...`2 - queue exact future random(n) returns');
         await this.io.lln('  `0random clear`2 - clear queued random values');
-        await this.io.lln('  `0event list [forest|inn|bank|darkhorse|ldy]`2 - list triggerable events');
+        await this.io.lln('  `0event list [forest|inn|bank|darkhorse|ldy|mod]`2 - list triggerable events');
+        await this.io.lln('  `0event list mod commands`2 - list configured mod menu commands');
         await this.io.lln('  `0event forest <name>`2 - run a forest event or forest LDY section');
         await this.io.lln('  `0event inn <bartender|violet|bard|bard_song|leave_inn>`2 - run inn flows');
         await this.io.lln('  `0event bank leave_bank`2 - run the leave-bank LDY event');
         await this.io.lln('  `0event darkhorse <tavern|blackjack>`2 - enter DarkCloak Tavern or blackjack');
         await this.io.lln('  `0event ldy <file> [section]`2 - run an LDY event by file, with section optional');
+        await this.io.lln('  `0event mod <hook> [from|to <place>]`2 - apply observe bindings and roll normal mod offers for a hook boundary');
+        await this.io.lln('  `0event mod command <mod-id>/<command-id>`2 - run one mod menu command through normal dispatch');
+        await this.io.lln('  `0event mod <mod-id>/<binding-id>`2 - force one mod offer or observe binding without conditions, chance or limits');
         await this.io.lln('  `0up/down arrows`2 - browse previously entered god commands for this session');
         await this.io.lln('  `0exit`2, `0q`2, `0x`2 - return to the game');
         await this.io.lln('`2Examples:');
@@ -369,6 +376,8 @@ export default class GodMode {
         await this.io.lln('  `0event inn violet');
         await this.io.lln('  `0event ldy gem');
         await this.io.lln('  `0event ldy beasts-mirror BEASTSMIRROR');
+        await this.io.lln('  `0event mod town.silver-hart/find-knight');
+        await this.io.lln('  `0event mod command town.silver-hart/finish-oath');
     }
 
     private async printStatus(): Promise<void> {
@@ -506,8 +515,13 @@ export default class GodMode {
         });
     }
 
-    private async listEvents(category?: string): Promise<void> {
+    private async listEvents(category?: string, detail?: string): Promise<void> {
         const normalized = this.normalize(category || 'all');
+        const sub = this.normalize(detail || '');
+        if ((normalized === 'mod' || normalized === 'mods') && sub === 'commands') {
+            await this.listModCommands();
+            return;
+        }
         if (normalized === 'all' || normalized === 'forest') {
             await this.io.lln('`2Forest events:');
             await this.io.lln('  `0look`2 - run a normal forest search using queued random values');
@@ -540,7 +554,72 @@ export default class GodMode {
                 );
             }
         }
+        if (normalized === 'all' || normalized === 'mod' || normalized === 'mods') {
+            await this.io.lln('`2Mod events:');
+            if (this.mods) await this._listModOffers();
+            else await this.io.lln('  `2Gameplay mods are not enabled or have no executable hook bindings.');
+            await this.io.lln('  `2Use `0event list mod commands`2 to list menu commands.');
+        }
         await this.io.lln('`2Use `0random queue`2 before an event to force nested random branches.');
+    }
+
+    private async listModCommands(): Promise<void> {
+        await this.io.lln('`2Mod menu commands:');
+        if (!this.mods) {
+            await this.io.lln('  `2Gameplay mods are not enabled or have no menu commands.');
+            return;
+        }
+        const commands = this.mods.listCommands();
+        if (commands.length === 0) {
+            await this.io.lln('  `2No menu commands are configured.');
+            return;
+        }
+        for (const command of commands) {
+            const extras = [
+                command.destination ? 'destination' : '',
+                command.landmark
+                    ? 'landmark ' + [command.landmark.x, command.landmark.y, command.landmark.w, command.landmark.h].join(',')
+                    : '',
+            ].filter(Boolean);
+            const suffix = extras.length ? ' (' + extras.join(', ') + ')' : '';
+            await this.io.lln('  `0' + command.id + '`2 on `0' + command.on + '`2 key `0' + command.key
+                + '`2 "' + command.label + '" (`0' + command.modes.join(', ') + '`2) -> `0' + command.scene
+                + '`2' + suffix);
+        }
+    }
+
+    private async _listModOffers(): Promise<void> {
+        const offers = this.mods?.listOffers() ?? [];
+        if (offers.length === 0) {
+            await this.io.lln('  `2No executable mod bindings are configured.');
+            return;
+        }
+        for (const offer of offers) {
+            if (offer.kind === 'observe') {
+                const extras = [
+                    offer.perCharacterDay === undefined ? '' : 'limit ' + offer.perCharacterDay + '/day',
+                    offer.place === undefined ? ''
+                        : (hookEntry(offer.on)?.boundary === 'leave' ? 'to ' : 'from ') + offer.place,
+                ].filter(Boolean);
+                const suffix = extras.length ? ' (' + extras.join(', ') + ')' : '';
+                await this.io.lln('  `0' + offer.key + '`2 on `0' + offer.on
+                    + '`2 -> observe `0' + offer.effects + '`2' + suffix);
+                continue;
+            }
+            if (offer.kind === 'receive') {
+                const limit = offer.perCharacterDay === undefined ? '' : ', limit ' + offer.perCharacterDay + '/day';
+                const filter = offer.place === undefined ? ''
+                    : ', ' + (hookEntry(offer.on)?.boundary === 'leave' ? 'to ' : 'from ') + offer.place;
+                await this.io.lln('  `0' + offer.key + '`2 on `0' + offer.on + '`2 -> receive `0' + offer.scene
+                    + '`2 (weight ' + offer.weight + limit + filter + ')');
+                continue;
+            }
+            const limit = offer.perCharacterDay === undefined ? '' : ', limit ' + offer.perCharacterDay + '/day';
+            const filter = offer.place === undefined ? ''
+                : ', ' + (hookEntry(offer.on)?.boundary === 'leave' ? 'to ' : 'from ') + offer.place;
+            await this.io.lln('  `0' + offer.key + '`2 on `0' + offer.on + '`2 -> `0' + offer.scene
+                + '`2 (' + offer.chancePercent + '%, weight ' + offer.weight + limit + filter + ')');
+        }
     }
 
     private async runEvent(command: string): Promise<void> {
@@ -548,7 +627,7 @@ export default class GodMode {
 
         const parts = command.trim().split(/\s+/);
         if (parts.length < 2 || this.normalize(parts[1]) === 'list') {
-            await this.listEvents(parts[2]);
+            await this.listEvents(parts[2], parts[3]);
             return;
         }
 
@@ -576,9 +655,100 @@ export default class GodMode {
             case 'ldy':
                 await this._runLdyEvent(parts);
                 return;
+            case 'mod':
+            case 'mods':
+                await this._runModEvent(parts);
+                return;
             default:
                 throw new Error('Unknown event category: ' + parts[1]);
         }
+    }
+
+    private async _runModEvent(parts: string[]): Promise<void> {
+        this.ensurePlayerLoaded();
+        const arg = parts[2];
+        if (!arg || this.normalize(arg) === 'list') {
+            if (this.normalize(parts[3] || '') === 'commands') await this.listModCommands();
+            else await this.listEvents('mod');
+            return;
+        }
+        if (!this.mods) {
+            throw new Error('Gameplay mods are not enabled or have no executable hook bindings.');
+        }
+        const normalized = this.normalize(arg);
+        if (normalized === 'command') {
+            await this._runModCommand(parts);
+            return;
+        }
+        const hook = HOOKS.find(value => this.normalize(value) === normalized);
+        if (hook) {
+            let place: Place | undefined;
+            if (parts[3] !== undefined) {
+                const direction = this.normalize(parts[3]);
+                if (direction !== 'from' && direction !== 'to') {
+                    throw new Error('Use event mod <hook> [from <place>], or event mod <mod-id>/<binding-id>.');
+                }
+                const rawPlace = parts[4];
+                if (!rawPlace) throw new Error('Use event mod <hook> ' + direction + ' <place>.');
+                const candidate = this.normalize(rawPlace);
+                if (!(PLACES as readonly string[]).includes(candidate)) {
+                    throw new Error('Unknown place: ' + rawPlace + '. Use one of ' + PLACES.join(', ') + '.');
+                }
+                if (!hookEntry(hook)?.boundary) {
+                    throw new Error('Hook ' + hook + ' does not accept an origin or destination filter.');
+                }
+                place = candidate as Place;
+            }
+            await this.io.lln('`2Rolling normal mod offers for `0' + hook + '`2'
+                + (place ? ' from `0' + place + '`2' : '') + '.');
+            const offered = await this.mods.offer(hook, this.player, place);
+            if (!offered) await this.io.lln('`2No mod offer was selected.');
+            return;
+        }
+        const key = parts[3] ? arg + '/' + parts[3] : arg;
+        const offers = this.mods.listOffers();
+        const exact = offers.find(offer => offer.key === key);
+        const matches = exact ? [exact] : key.includes('/') ? [] : offers.filter(offer => offer.hookId === key);
+        if (matches.length === 0) {
+            throw new Error('Unknown mod event: ' + key + '. Use event list mod to see configured mod bindings.');
+        }
+        if (matches.length > 1) {
+            throw new Error('Multiple mod events are named ' + key + ': '
+                + matches.map(offer => offer.key).join(', ') + '. Use the full mod-id/hook-id key.');
+        }
+        const offer = matches[0];
+        if (offer.kind === 'offer') {
+            await this.io.lln('`2Forcing mod event `0' + offer.key + '`2 -> `0' + offer.scene + '`2.');
+        } else if (offer.kind === 'receive') {
+            await this.io.lln('`2Forcing mod receive event `0' + offer.key + '`2 -> `0' + offer.scene + '`2.');
+        } else {
+            await this.io.lln('`2Forcing mod observe event `0' + offer.key + '`2 -> `0' + offer.effects + '`2.');
+        }
+        await this.mods.forceOffer(offer.key, this.player);
+    }
+
+    private async _runModCommand(parts: string[]): Promise<void> {
+        if (!this.mods) {
+            throw new Error('Gameplay mods are not enabled or have no menu commands.');
+        }
+        const first = parts[3];
+        const second = parts[4];
+        if (!first) throw new Error('Usage: event mod command <mod-id>/<command-id>');
+        const key = second ? first + '/' + second : first;
+        const commands = this.mods.listCommands();
+        const exact = commands.find(command => command.id === key);
+        const matches = exact ? [exact] : key.includes('/') ? [] : commands.filter(command => command.commandId === key);
+        if (matches.length === 0) {
+            throw new Error('Unknown mod command: ' + key + '. Use event list mod commands to see configured menu commands.');
+        }
+        if (matches.length > 1) {
+            throw new Error('Multiple mod commands are named ' + key + ': '
+                + matches.map(command => command.id).join(', ') + '. Use the full mod-id/command-id key.');
+        }
+        const command = matches[0];
+        await this.io.lln('`2Running mod command `0' + command.id + '`2 on `0' + command.on
+            + '`2 key `0' + command.key + '`2.');
+        await this.mods.runCommandById(command.id, this.player);
     }
 
     private async _runForestEvent(parts: string[], name: string): Promise<void> {

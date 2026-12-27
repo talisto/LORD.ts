@@ -478,7 +478,7 @@ describe('Mail', () => {
             expect(harness.outputContains('MESSENGER')).toBe(true);
         });
 
-        test('short mail signals the modern Web UI reading sheet without a pager', async () => {
+        test('short mail signals the modern UI reading sheet without a pager', async () => {
             harness = TestHarness.create({
                 playerOverrides: { Record: 0 },
             });

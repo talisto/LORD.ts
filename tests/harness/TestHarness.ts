@@ -53,6 +53,8 @@ export interface TestHarnessOptions {
     rip?: boolean;
     /** Enable the runtime god console for tests that exercise it */
     godMode?: boolean;
+    /** Project root used for data files, mods and the allowlist (default: the repository root) */
+    projectRoot?: string;
 }
 
 // ── Default player record ───────────────────────────────────────────────
@@ -193,7 +195,7 @@ export class TestHarness {
         // Create the game context with an in-memory database for test isolation
         const memDb = new SqliteStorage(':memory:');
         const ctx = new GameContext(
-            path.join(__dirname, '../..'),
+            options.projectRoot ?? path.join(__dirname, '../..'),
             testConsole,
             options.username,
             options.rip,

@@ -387,7 +387,7 @@ export class WebSocketSession implements ISession {
         const echo = mode.echo !== false;
         let str = mode.edit || '';
 
-        // This is intentionally simple terminal-style line editing. The web UI
+        // This is intentionally simple terminal-style line editing. The modern UI
         // can present richer controls, but the session still behaves like LORD.
         // Show existing text
         if (str.length > 0 && echo) this._printFieldEcho(str);

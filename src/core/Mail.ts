@@ -19,6 +19,7 @@ import type DailyMaint from './DailyMaint';
 import { PlayerIpHistoryPolicy } from './PlayerIpHistoryPolicy';
 import { PlayerRelationPolicy } from './PlayerRelationPolicy';
 import type { IStorage } from '@lordts/storage/IStorage';
+import type { ModHost } from './mods/ModHost';
 
 /*
  * Mail lines are displayed through Output.lw with extension processing. Lines
@@ -57,6 +58,7 @@ class Mail {
         private _log: Lazy<Log>,
         private _dailyMaint: Lazy<DailyMaint>,
         private _storage: Lazy<IStorage>,
+        private mods?: ModHost,
     ) {}
 
     // ── Lazy-resolved dependencies ───────────────────────────────────────
@@ -442,6 +444,7 @@ class Mail {
                     text: mailDisplayLines(lines),
                 });
             }
+            if (this.mods) await this.mods.observe('mail.received', this.player);
             if (this.rip) {
                 if (lr != "W1" && lr != "W5" && lr != "W3" && lr != "W4") await this.io.showRip(lr);
             }
@@ -567,6 +570,18 @@ class Mail {
     // eslint-disable-next-line @typescript-eslint/require-await -- async required: callers await this
     async mailTo(to: number, mail: string): Promise<void> {
         this.storage.sendMail(to, mail);
+    }
+
+    /** Write a system letter into a player's existing mailbox without prompting. */
+    deliverLetter(toRecord: number, subject: string, body: string): void {
+        const lines = [
+            '`%  ** ' + subject + ' **',
+            '`l',
+            '  `0Seth Able `2sent you this on ' + formatDate(),
+            '`l',
+            ...body.split('\n').map(line => '  `0' + line),
+        ];
+        this.storage.sendMail(toRecord, lines.join('\n'));
     }
 
     private async _sendRomanticMail(op: LoadedPlayerRecord, to: number): Promise<boolean | null> {

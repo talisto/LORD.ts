@@ -25,6 +25,8 @@ export interface IConnection extends EventEmitter {
      * Send a structured JSON message over the connection.
      * No-op on connection types that don't support JSON (e.g. Telnet).
      */
+    /** Optional pressure signal for droppable messages. */
+    readonly bufferedAmount?: number;
     sendJson(msg: Record<string, unknown>): void;
     close(code?: number, reason?: string): void;
 }

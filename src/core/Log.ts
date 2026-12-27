@@ -17,6 +17,11 @@ import type { IStorage } from '@lordts/storage/IStorage';
 import type DailyMaint from './DailyMaint';
 
 class Log {
+    /** One notification per completed entry, excluding daily headings and rules. */
+    onEntry?: (text: string) => void;
+
+    private newsProvider?: () => readonly string[];
+
     constructor(
         public io: IO,
         private _uiMode: UiMode,
@@ -26,6 +31,11 @@ class Log {
         private _state: Lazy<State>,
         private _storage: Lazy<IStorage>,
     ) {}
+
+    /** Supply display-time shared news lines for today's log. */
+    setNewsProvider(provider?: () => readonly string[]): void {
+        this.newsProvider = provider;
+    }
 
     // ── Lazy-resolved dependencies ───────────────────────────────────────
 
@@ -111,11 +121,21 @@ class Log {
         }
         this.storage.appendLog('today', indented);
         this.storage.appendLog('today', "`>`.`2-`0=`2-`0=`2-`0=`2-");
+        try { this.onEntry?.(text); } catch { /* Recording news takes precedence over delivery. */ }
     }
 
     private async _displayLog(today: boolean): Promise<void> {
         const which = today ? 'today' : 'yesterday';
-        const lines = this.storage.getLogLines(which);
+        const stock = this.storage.getLogLines(which);
+        let lines = stock;
+        if (today && this.newsProvider) {
+            try {
+                const news = this.newsProvider();
+                if (news.length > 0) lines = [...stock, ...news];
+            } catch (error) {
+                console.warn('[mods] Unable to read daily news:', error instanceof Error ? error.message : String(error));
+            }
+        }
         if (lines.length > 0) {
             await this.io.showBuffer(lines.join('\n'), false, false, this.modern);
         }

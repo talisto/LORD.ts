@@ -1,0 +1,29 @@
+@verreq 500
+@#INSTALL
+@eventname "The Wolf Hunt"
+@authid forest.wolf-hunt
+@version 1.0.0
+@stateversion 1
+@state wins INTEGER 0 MIN 0 MAX 99
+@stamps done
+@target FOREST.VICTORY count-wins DO WHEN NOT &stamp.done
+  @increment &quest.wins BY 1
+@end
+@target FOREST.VICTORY turn-in OFFER TURN-IN WHEN &quest.wins >= 3 AND NOT &stamp.done
+@stats "The wolf hunt has begun." WHEN &quest.wins >= 1
+
+@#TURN-IN
+@heading "The Wolf Hunt"
+@display
+Three wolves have fallen to your blade.
+{name}, the village elder waits with a token of thanks.
+@enddisplay
+@any "He says {his} path is clear." | "The elder nods toward {name}." | "A pelt is laid at {name}'s feet."
+@menu DEFAULT L
+  @option C "Claim the reward" ASK "What beast did you hunt, {name}?" MATCH "wolf" "wolves" DO
+    @stamp done
+    @result "{name} receives {his} reward from the village elder."
+  @fail "The elder shakes his head. That is not what fell in the forest."
+  @end
+  @option L "Not yet" EXIT
+@endmenu

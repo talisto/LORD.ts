@@ -580,6 +580,13 @@ function showHelp(basePath: string): void {
         '  igm list                List all configured IGMs with enabled/disabled status',
         '  igm enable <name>       Enable an IGM by name (partial match)',
         '  igm disable <name>      Disable an IGM by name (partial match)',
+        '  mods list               List configured gameplay mods and their status',
+        '  mods enable <path>      Preview enabling an .ldy2 file. Add --yes to apply',
+        '  mods disable <path>     Preview disabling a configured mod. Add --yes to apply',
+        '  mods check              Validate the mod registry offline',
+        '  mods check --file PATH  Validate one Lady 2.0 adventure and its assets',
+        '  mods explain <hook>     Preview automatic mod offers for a hook',
+        '  mods explain --menu M   Preview menu commands for a menu and display mode',
         '  help                    Show this help message',
         '',
         'Global options:',
@@ -676,6 +683,15 @@ void (async () => {
             cmdPlayerDelete(basePath, name);
         } else {
             die(`Unknown player subcommand: ${sub}. Use "list", "reset <name>", or "delete <name>".`);
+        }
+
+    } else if (cmd === 'mods') {
+        try {
+            const { runModCommand } = await import('@lordts/core/mods/ModCommands');
+            const lines = runModCommand(basePath, args.slice(1));
+            process.stdout.write(lines.join('\n') + '\n');
+        } catch (error) {
+            die(error instanceof Error ? error.message : String(error));
         }
 
     } else if (cmd === 'igm') {

@@ -7,6 +7,7 @@
 
 'use strict';
 
+import { PublicChannel } from './PublicChannel';
 import { GameContext } from '../GameContext';
 import { stripBacktickCodes } from '@lordts/util/Backtick';
 import { exitText, GameExitError } from '../GameExitError';
@@ -36,12 +37,19 @@ interface ResizeMessage {
     cols: number;
 }
 
+export interface SessionManagerOptions {
+    /** Development switch that exposes the in-game god console on web sessions. */
+    godModeEnabled?: boolean;
+}
+
 export class SessionManager {
+    readonly publicChannel = new PublicChannel();
     private nextNodeId = 1;
     private activeSessions = new Map<string, ISession>();
     private activeContexts = new Map<string, GameContext>();
     private idleMonitorInterval: ReturnType<typeof setInterval>;
     private maintenanceMode = false;
+    private godModeEnabled: boolean;
 
     /** Server idle timeout in milliseconds (15 minutes). */
     private readonly SERVER_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
@@ -58,7 +66,9 @@ export class SessionManager {
         private execDir: string,
         private storage: IStorage,
         private authManager: AuthManager,
+        options: SessionManagerOptions = {},
     ) {
+        this.godModeEnabled = options.godModeEnabled === true;
         // ── Session idle monitor ─────────────────────────────────────────
         // Check once per minute for sessions that haven't received input
         // in SERVER_IDLE_TIMEOUT_MS and forcibly close them.
@@ -165,8 +175,32 @@ export class SessionManager {
         }
 
         // Build the game context
-        const ctx = new GameContext(this.execDir, adapter, username, ripEnabled, remoteIp, nodeId, this.storage, uiEnabled, false, viewsEnabled);
+        const ctx = new GameContext(this.execDir, adapter, username, ripEnabled, remoteIp, nodeId, this.storage, uiEnabled, this.godModeEnabled, viewsEnabled);
         this.activeContexts.set(username, ctx);
+
+        let entered = false;
+        let unsubscribe: (() => void) | undefined;
+        const leaveChannel = () => {
+            unsubscribe?.();
+            unsubscribe = undefined;
+        };
+        const active = () => this.activeContexts.get(username) === ctx && conn.readyState === 1;
+        ctx.log.onEntry = text => this.publicChannel.publish({ kind: 'news', text });
+        // The system login fires after the player record is saved, across all transports.
+        ctx.events.on(event => {
+            if (event.category !== 'system') return;
+            if (event.event === 'logout') {
+                entered = false;
+                leaveChannel();
+            }
+            if (event.event !== 'login' || entered || !active()) return;
+            const player = ctx.player?.player;
+            if (!player?.on_now) return;
+            entered = true;
+            if (player.name && !HiddenPlayerPolicy.isPlayerHidden(ctx.storage, player.Record)) {
+                this.publicChannel.publish({ kind: 'arrival', name: player.name });
+            }
+        });
 
         // Wire game events to JSON-capable transports (WebSocket).
         // The GameEvents emitter fires synchronously; the listener forwards
@@ -206,6 +240,19 @@ export class SessionManager {
 
         // Handle control messages (e.g. rip_toggle, ui_toggle)
         adapter.onControlMessage = (msg: Record<string, unknown>) => {
+            if (msg.type === 'subscribe' || msg.type === 'unsubscribe') {
+                if (msg.channel !== 'public') return;
+                if (msg.type === 'unsubscribe') {
+                    leaveChannel();
+                } else if (!unsubscribe && entered && active() && ctx.modern && conn.supportsJsonMessages) {
+                    unsubscribe = this.publicChannel.subscribe(event => {
+                        if (active() && ctx.modern && (conn.bufferedAmount ?? 0) < 65536) {
+                            conn.sendJson({ type: 'channel_event', channel: 'public', event });
+                        }
+                    });
+                }
+                return;
+            }
             if (msg && msg.type === 'rip_toggle') {
                 ctx.rip = msg.enabled as boolean;
                 if (msg.enabled && Object.keys(ctx.ripindex).length === 0) {
@@ -214,6 +261,9 @@ export class SessionManager {
             }
             if (msg && msg.type === 'ui_toggle') {
                 ctx.modern = msg.enabled as boolean;
+            }
+            if (!ctx.modern) {
+                leaveChannel();
             }
         };
 
@@ -249,13 +299,14 @@ export class SessionManager {
         });
 
         conn.on('close', () => {
+            leaveChannel();
             console.log(`[session] ${username} disconnected`);
             ctx.markPlayerOffline();
             adapter.closeConnection();
         });
 
         // ── Run the game (async) ─────────────────────────────────────
-        void this._runGameLoop(ctx, adapter, conn, username, sessionLogger);
+        void this._runGameLoop(ctx, adapter, conn, username, sessionLogger).finally(leaveChannel);
     }
 
     private _getPlayerStats(ctx: GameContext) {
@@ -268,6 +319,8 @@ export class SessionManager {
             if (!hiddenPlayers.has(record)) playersOnline++;
         }
 
+        const extraStats = ctx.mods?.stats(player) ?? [];
+        const achievements = ctx.mods?.achievements(player);
         const p = player.player;
         return {
             name: p.name,
@@ -299,6 +352,8 @@ export class SessionManager {
             ],
             dead: p.dead,
             playersOnline,
+            ...(extraStats.length > 0 ? { extraStats } : {}),
+            ...(achievements ? { achievements } : {}),
         };
     }
 
@@ -308,7 +363,12 @@ export class SessionManager {
         // Handle JSON control messages from the client (optional - transport-specific)
         if (str.startsWith('{') && adapter.deliverControlMessage) {
             try {
-                const msg = JSON.parse(str) as RipToggleMessage | UiToggleMessage | ResizeMessage;
+                const msg = JSON.parse(str) as RipToggleMessage | UiToggleMessage | ResizeMessage
+                    | { type: 'subscribe' | 'unsubscribe'; channel: string };
+                if (msg.type === 'subscribe' || msg.type === 'unsubscribe') {
+                    adapter.deliverControlMessage(msg);
+                    return;
+                }
                 // Inject Enter so the game loop re-renders the current menu in the new mode
                 if (msg.type === 'rip_toggle') {
                     adapter.deliverControlMessage(msg as unknown as Record<string, unknown>);

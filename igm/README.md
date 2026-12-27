@@ -134,7 +134,7 @@ await io.sln();                         // Blank line
 
 ### Get input
 
-For player-facing input in the web UI, emit a prompt before `getstr()` or use `prompt()` for menu-style choices:
+For player-facing input that prompt-aware clients can present as controls, emit a prompt before `getstr()` or use `prompt()` for menu-style choices:
 
 ```typescript
 io.emitPrompt('myigm_name', [], 'line');
@@ -152,9 +152,9 @@ const choice = await io.prompt(null, [
 await io.more();
 ```
 
-## Optional Web UI hints (`hints.json`)
+## Optional client hints (`hints.json`)
 
-Authors who want a richer Web UI experience can add an optional `hints.json` file beside the IGM entry point. Bundled player-facing IGMs ship manifests you can copy, such as [aratime](aratime/hints.json), [lordcave](lordcave/hints.json) and [sandbar](sandbar/hints.json). The file is pure declarative metadata: no scripts, HTML, callbacks or arbitrary asset URLs. LORD-TS validates it in the parent and sends it only to Web UI sessions that negotiated prompt views. Game text stays visible in the live terminal for the whole visit, including unmodified modules and modules using a prompt ID such as `battle` or `main_menu`. Unknown versions or invalid values are ignored and fall back to the plain terminal.
+Authors who want richer structured prompts can add an optional `hints.json` file beside the IGM entry point. Bundled player-facing IGMs ship manifests you can copy, such as [aratime](aratime/hints.json), [lordcave](lordcave/hints.json) and [sandbar](sandbar/hints.json). The file is pure declarative metadata: no scripts, HTML, callbacks or arbitrary asset URLs. LORD-TS validates it in the parent and sends it only to sessions that negotiated prompt views. Game text stays visible in the live terminal for the whole visit, including unmodified modules and modules using a prompt ID such as `battle` or `main_menu`. Unknown versions or invalid values are ignored and fall back to the plain terminal.
 
 ```json
 {

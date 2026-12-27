@@ -73,6 +73,7 @@
   "prevent_pvp_target_if_already_in_battle": false,
   "prevent_login_while_offline_battle_pending": false,
   "no_igms_allowed": false,
+  "mods_enabled": false,
   "timezone": "UTC",
   "system_name": "The Realm"
 }

@@ -22,6 +22,7 @@ import type { Settings, LoadedPlayerRecord, UiMode } from '../types';
 export class Bard {
     // Some replies return directly to the bard menu without a pause.
     private menuReply?: PromptViewInput;
+    private marriageCompleted = false;
 
     constructor(
         private io: IO,
@@ -48,6 +49,12 @@ export class Bard {
     get dailyMaint(): DailyMaint { return this._dailyMaint.value; }
 
     // ── Private romance helpers ──────────────────────────────────────────
+
+    takeMarriageCompleted(): boolean {
+        const completed = this.marriageCompleted;
+        this.marriageCompleted = false;
+        return completed;
+    }
 
     private async _seduce(): Promise<void> {
         let accepted = false;
@@ -356,6 +363,7 @@ export class Bard {
             if (this.state.married_to_seth === -1 || this.state.married_to_seth === this.player.Record) {
                 this.state.married_to_seth = this.player.Record;
                 this.state.putState();
+                this.marriageCompleted = true;
                 if (this.player.laid > 0) {
                     await this.io.sln("Wearing a slightly off-white dress you walk demurely down the aisle.");
                     await this.log.logLine("`)** `0" + this.player.name + " `2has MARRIED `%Seth Able`2!`) **");
@@ -505,6 +513,7 @@ export class Bard {
         let done: boolean = false;
         let op: LoadedPlayerRecord | null;
         this.menuReply = undefined;
+        this.marriageCompleted = false;
 
         await this.state.getState(false);
         await this._sethMenu();

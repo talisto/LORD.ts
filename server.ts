@@ -108,7 +108,17 @@ const TELNET_PORT = TELNET_ENABLED ? parseInt(TELNET_PORT_ENV || '2323', 10) : 0
 
 // ── Session manager ─────────────────────────────────────────────────────
 
-const sessionManager = new SessionManager(PROJECT_ROOT, __dirname, sharedStorage, authManager);
+function envFlag(name: string): boolean {
+    const value = process.env[name]?.trim().toLowerCase();
+    return value === 'true' || value === '1' || value === 'yes';
+}
+
+const godModeEnabled = envFlag('LORD_GOD_MODE');
+if (godModeEnabled) {
+    console.log('[startup] God console enabled for web sessions (LORD_GOD_MODE).');
+}
+
+const sessionManager = new SessionManager(PROJECT_ROOT, __dirname, sharedStorage, authManager, { godModeEnabled });
 // MaintenanceScheduler orchestrates the daily reset: enter maintenance mode,
 // wait for sessions to drain, run deferred tasks (resurrections), then daily maint.
 const maintenanceScheduler = new MaintenanceScheduler(settings, {

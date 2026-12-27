@@ -38,12 +38,6 @@ This populates the vendored frontend dependencies under `webclient/vendor/`, inc
 
 Runs directly in your terminal using stdin/stdout. If no username is provided, you'll be prompted.
 
-To run against an instance-specific env file:
-
-```bash
-./play.sh --env-file .env.game2 [username]
-```
-
 For local debugging and content testing, enable the CLI god console:
 
 ```bash
@@ -61,12 +55,17 @@ Useful commands:
 - `event inn <bartender|violet|bard|bard_song|leave_inn>`: jump into inn-related random flows
 - `event darkhorse <tavern|blackjack>`: enter the DarkCloak Tavern or blackjack directly
 - `event ldy <file> [SECTION]`: run an LDY event directly by file name; if `SECTION` is omitted the event's main entrypoint is used automatically
+- `event list mod`: list configured gameplay mod offer hooks
+- `event mod <hook>`: roll the normal mod offer pipeline for a hook boundary such as `forest.victory`, `town.enter`, `inn.enter`, or `darkcloak.enter`
+- `event mod <mod-id>/<hook-id>`: force a specific mod event for testing, bypassing conditions, chance, daily limits, and offer caps without consuming offer quota (a unique `<hook-id>` is also accepted)
 
 Inside the god console, use the up and down arrow keys to cycle through commands entered during the current session so you can quickly repeat or edit earlier commands.
 
+Web and Telnet sessions created by `lord-ts/server.ts` can also enable the god console with `LORD_GOD_MODE=true`. Type `/` at an in-game key prompt to open it. This exposes a debug console to every authenticated session, so keep it disabled on public servers.
+
 ### Web Mode (Browser)
 
-The included webclient is a minimal static HTML/CSS/JS terminal that connects to the game server via WebSocket. It supports ANSI text mode and RIPscrip graphics. Docker required to start the server:
+The included `webclient/` is a minimal static HTML/CSS/JS terminal that connects to the game server via WebSocket. It supports ANSI text mode and RIPscrip graphics. Run these commands from `lord-ts/`; Docker is required to start the server:
 
 #### Docker Compose (Development)
 
@@ -121,9 +120,6 @@ npx tsx door.ts -d /bbs/node1/door32.sys --node 1
 # Local mode for testing (no BBS required)
 npx tsx door.ts --local MyPlayer
 
-# Local mode with an instance-specific env file
-npx tsx door.ts --env-file .env.game2 --local MyPlayer
-
 # Local mode with the god console enabled
 npx tsx door.ts --local --god MyPlayer
 
@@ -173,20 +169,21 @@ TELNET_PORT=false
 
 ## Configuration
 
-Game settings are defined in `data/settings.json` (read-only defaults; never edit this file). Override any setting using environment variables or a `.env` file at the project root.
-
-For CLI entrypoints (`play.sh`, `play-door.sh`, `door.ts`, `lordctl.ts`), you can select a different env file with `--env-file <path>`. Relative paths are resolved against the project root. For Docker and other process managers, inject environment variables directly with `env_file:` or `environment`.
+Game settings are defined in `data/settings.json` (read-only defaults; never edit this file). Override any setting using environment variables or a `.env` file in `lord-ts/`.
 
 ```bash
 cp .env.example .env
 # then edit .env
 
-# or keep separate instance files
-cp .env.example .env.game1
-cp .env.example .env.game2
+./play.sh
+npm run lordctl -- state
+```
 
-./play.sh --env-file .env.game2
-npm run lordctl -- --env-file .env.game2 state
+CLI entrypoints (`play.sh`, `play-door.sh`, `door.ts`, `lordctl.ts`) also accept `--env-file <path>` to load a specific environment file instead of `lord-ts/.env`. Relative paths resolve from `lord-ts/`.
+
+```bash
+./play.sh --env-file <path> [username]
+npm run lordctl -- --env-file <path> state
 ```
 
 All game settings use the `LORD_` prefix in SCREAMING_SNAKE_CASE. Server-level settings such as `HTTP_PORT`, `TELNET_PORT`, `SENTRY_DSN`, and `SMTP_*` have no prefix.
@@ -245,7 +242,7 @@ The session logger is file-based only. It does not change normal game output or 
 |----------|---------|-------------|
 | `LORD_ANN_MAX_CHARS_LINE` | `75` | Maximum characters accepted per announcement line |
 | `LORD_ANN_MAX_PER_PLAYER_DAY` | `0` | Maximum announcements a single player can make per day; `0` disables the cap |
-| `LORD_ANN_MAX_TOTAL_DAY` | `0` | Maximum announcements the realm can accept per day; `0` disables the cap |
+| `LORD_ANN_MAX_TOTAL_DAY` | `0` | Maximum announcements the game can accept per day; `0` disables the cap |
 | `LORD_ANNOUNCEMENT_MAX_LINES` | `0` | Maximum number of lines per announcement; `0` keeps the stock blank-line loop |
 | `LORD_AUTH_REQUIRE_EMAIL` | `false` | Require an email address on auth accounts; new registrations must provide one and older accounts are prompted before play continues |
 | `LORD_AUTH_RUNTIME_DIR` | _(same as `LORD_RUNTIME_DIR`)_ | Separate local runtime directory for auth users/sessions |
@@ -296,7 +293,7 @@ The session logger is file-based only. It does not change normal game output or 
 | `LORD_SHOP_RESTORE_ITEM_ON_FAIL` | `false` | Restore the just-sold shop item when an upgrade purchase fails |
 | `LORD_SLEEP_DRAGON` | `false` | Anti-camping dragon wake-up: eligible high-level sleepers can be dragged into an immediate Red Dragon fight |
 | `LORD_STR_FOR_PK` | `false` | Award `+2` strength after killing another player |
-| `LORD_SYSTEM_NAME` | `The Realm` | BBS/realm name shown to players |
+| `LORD_SYSTEM_NAME` | `The Realm` | Display name shown to players |
 | `LORD_THIEF_USE_POINT_DIVISOR` | `4` | Skill lessons required per extra daily thief use |
 | `LORD_TIMEOUT` | `900` | Inactivity timeout in seconds (0 = no timeout) |
 | `LORD_TIMEZONE` | `UTC` | IANA timezone for day boundaries |
@@ -423,6 +420,7 @@ lord-ts/
 ├── lordctl.ts                 # Admin CLI utility
 ├── play.sh                    # Shell script to launch CLI
 ├── src/                       # Workspace packages (core, storage, util, door, igm)
+├── mods/                      # Bundled gameplay mods and the mod authoring guide
 ├── data/                      # Read-only game assets (ANSI art, RIP graphics, settings, etc.)
 ├── runtime/                   # Writable state (gitignored)
 │   ├── lord.db                # SQLite database
@@ -459,7 +457,7 @@ Default storage backend: SQLite at `runtime/lord.db` (WAL mode). Alternative bac
 
 ## Lady (LDY) Scripting System
 
-The Lady scripting language enables custom random forest events. LDY files are organized into `ldy/official/` (events from LORD 4.08) and `ldy/3rdparty/` (community contributions). On first startup, `lord.ldy` is copied to `runtime/` where operators can customize the event dispatcher. The executor searches `runtime/` first, then `ldy/official/`, then `ldy/3rdparty/`.
+New gameplay adventures are written in Lady 2.0 as `.ldy2` packages (conventionally `<package-id>.ldy2`) and support hooks, destinations, items and boss fights through the gameplay package loader. See the [mod authoring guide](mods/README.md) for the Lady 2.0 language, packaging, allowlists and runtime rules. Classic LDY remains available for custom random forest events. LDY files are organized into `ldy/official/` (events from LORD 4.08) and `ldy/3rdparty/` (community contributions). On first startup, `lord.ldy` is copied to `runtime/` where operators can customize the event dispatcher. The executor searches `runtime/` first, then `ldy/official/`, then `ldy/3rdparty/`.
 
 Browse `ldy/official/` and `ldy/3rdparty/` to see all available events.
 
@@ -589,7 +587,7 @@ The web/telnet server entrypoint (`server.ts`) also starts a separate midnight s
 - At local midnight in the configured `LORD_TIMEZONE`, the server enters maintenance mode for the configured number of seconds.
 - While maintenance mode is active, new sessions are blocked.
 - If `LORD_MAINT_FORCE_DISCONNECT=true`, existing web/telnet sessions are disconnected so the headless maintenance runner can execute during the window.
-- This scheduled headless maintenance path is what applies `LORD_AUTO_RESET_WON_ROUND` automatically after a realm has been won.
+- This scheduled headless maintenance path is what applies `LORD_AUTO_RESET_WON_ROUND` automatically after the game has been won.
 
 ### CLI and Door Behavior
 
@@ -659,10 +657,10 @@ The `runtime/gameover_notified` flag file prevents duplicate admin emails on
 every login after the game ends.  It is created after the first notification
 attempt and deleted by `lordctl reset-game`.
 
-The `winner_history` record store is updated when the realm is won and is
-backfilled from `state.won_by` during reset if needed. UI builds surface the
-latest entry through `/api/server-info`, and `/api/winners` exposes the full
-history plus per-account win totals for charts or leaderboards.
+The `winner_history` record store is updated when the game is won and is
+backfilled from `state.won_by` during reset if needed. The latest champion,
+full history, and per-account win totals remain in the record store for
+clients and operator tools after reset.
 
 ### Tournament Mode
 

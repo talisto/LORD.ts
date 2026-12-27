@@ -113,6 +113,31 @@ describe('SessionManager', () => {
         },
     );
 
+    test.each([false, true])('godModeEnabled=%s configures the session god console', async enabled => {
+        const storage = new SqliteStorage(':memory:');
+        const manager = new SessionManager(
+            projectRoot, projectRoot, storage as unknown as IStorage, {} as AuthManager,
+            { godModeEnabled: enabled },
+        );
+        const conn = new TestConnection();
+        const adapter = new WebSocketSession();
+        let godMode: unknown;
+        const start = jest.spyOn(Game.prototype, 'start').mockImplementationOnce(async function (this: Game) {
+            godMode = (this as unknown as { io: { input: { godMode: unknown } } }).io.input.godMode;
+        });
+        try {
+            manager.startSession(conn, adapter, 'testuser', false);
+            await flushAsync();
+            expect(godMode !== null).toBe(enabled);
+        } finally {
+            start.mockRestore();
+            adapter.closeConnection();
+            if (conn.readyState === 1) conn.close();
+            storage.close();
+            manager.shutdown();
+        }
+    });
+
     test('non-JSON sessions keep RIP screens in the raw terminal stream', async () => {
         const storage = new SqliteStorage(':memory:');
         const sessionManager = new SessionManager(

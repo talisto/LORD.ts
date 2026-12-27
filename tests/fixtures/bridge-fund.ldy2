@@ -1,0 +1,25 @@
+@verreq 500
+@#INSTALL
+@eventname "The Bridge Fund"
+@authid town.bridge-fund
+@version 1.0.0
+@stateversion 1
+@world fund MIN 0 MAX 3
+@stamps patron
+@news "The bridge fund is full on day {day}. First patron: {holder:patron}." WHEN &world.fund >= 3
+@stats "The bridge fund is taking shape." WHEN &world.fund >= 1
+@stats "The bridge has its first patron." WHEN &claimed.patron
+@target TOWN.MENU bridge J "Contribute to the bridge" DESTINATION BRIDGE MODES ansi,ui
+
+@#BRIDGE
+@display
+A wooden collection box waits beside the broken bridge.
+@enddisplay
+@menu DEFAULT L
+  @option C "Add a coin to the bridge fund" DO WHEN &world.fund < 3
+    @addworld fund BY 1
+    @claim patron
+    @result "Your coin drops into the box."
+  @end
+  @option L "Leave the bridge" EXIT
+@endmenu

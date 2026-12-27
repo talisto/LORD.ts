@@ -25,7 +25,7 @@ const BOOLEAN_KEYS = new Set([
     'del_1xp', 'clean_mode', 'transfers_on', 'safe_node', 'use_fancy_more',
     'nochat', 'olivia', 'funky_flowers', 'shop_limit', 'old_skill_points',
     'def_for_pk', 'str_for_pk', 'beef_up', 'old_steal', 'sleep_dragon',
-    'dk_boost', 'no_igms_allowed', 'prevent_pvp_target_if_already_in_battle',
+    'dk_boost', 'no_igms_allowed', 'mods_enabled', 'prevent_pvp_target_if_already_in_battle',
     'prevent_login_while_offline_battle_pending', 'flower_garden_allow_background_colors',
     'forest_allow_level_one_monsters_above_level_one', 'forest_monster_power_moves',
     'blank_mail_sends_default_message', 'player_blocking',

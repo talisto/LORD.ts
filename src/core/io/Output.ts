@@ -24,7 +24,7 @@ import type DailyMaint from '../DailyMaint';
 import type { ISession } from '../types';
 import type IGM from '@lordts/igm/IGM';
 import type IO from './IO';
-import type { PromptViewInput, ReportPromptView } from '../GameEvents';
+import type { AchievementSummary, ExtraStatLine, PromptViewInput, ReportPromptView } from '../GameEvents';
 import type Input from './Input';
 import { divider as dividerUtil } from '@lordts/util/Util';
 import type Log from '../Log';
@@ -32,6 +32,7 @@ import type Mail from '../Mail';
 import type Marriage from '../Marriage';
 import type OnlineBattle from '../OnlineBattle';
 import type Player from '../Player';
+import type { ModHost } from '../mods/ModHost';
 import type State from '../State';
 import { prettyInt, spacePad, cleanStr, wordWrap, dispLen } from '@lordts/util/Util';
 import type { Settings, User, LoadedPlayerRecord, UiMode, Connection } from '../types';
@@ -59,6 +60,12 @@ export class Output {
     rightPadding: number;
     /** Reference back to the Input instance, wired after construction to break circular deps. */
     input?: Input;
+    /** Optional extra item and note rows for the character report. */
+    private extraStatsProvider?: (player: Player) => readonly ExtraStatLine[];
+    /** Optional derived achievement progress and score for the character report. */
+    private achievementsProvider?: (player: Player) => AchievementSummary | undefined;
+    /** Gameplay mod host for observe-only death events. */
+    private mods?: ModHost;
     /** Whether the SyncTerm asset cache has been initialized for this session. */
     synctermCache?: boolean;
     /** Map of filename to hash for RIP icon files already uploaded to the SyncTerm cache. */
@@ -131,6 +138,21 @@ export class Output {
         this.ripSender = sender;
     }
 
+    /** Supply the read-only extra stats rows used by character reports. */
+    setExtraStatsProvider(provider?: (player: Player) => readonly ExtraStatLine[]): void {
+        this.extraStatsProvider = provider;
+    }
+
+    /** Supply the gameplay mod host used for observe-only output events. */
+    setMods(mods?: ModHost): void {
+        this.mods = mods;
+    }
+
+    /** Supply derived achievement progress and score used by character reports. */
+    setAchievementsProvider(provider?: (player: Player) => AchievementSummary | undefined): void {
+        this.achievementsProvider = provider;
+    }
+
     sw(str: string, indent: boolean | number = 0): void {
         if (str === "") {
             return;
@@ -176,7 +198,7 @@ export class Output {
 
         // Classic .lrd/.ans files shown through this path are usually ANSI art
         // (greeting screens, sysop art, 3rd-alt menu art). Never paint those
-        // into the modern web UI.
+        // into the modern UI.
         if (this.modern && f.readAll) {
             const raw = f.readAll() ?? '';
             if (raw.includes('\x1b') || /[ÛÜ²°±ßÞ\u2500-\u259f]/.test(raw)) {
@@ -509,6 +531,7 @@ export class Output {
 
     async deadScreen(op: { name: string | null }): Promise<void> {
         this.io?.events?.emitPlayer('death', { killedBy: op.name ?? 'unknown' });
+        if (this.mods) await this.mods.observe('character.died', this.player);
         if (this.rip) await this.showRip("DEAD");
         await this.sln();
         if (op.name !== null) {
@@ -529,7 +552,7 @@ export class Output {
 
     /**
      * Plain reference text sections that should still be readable in the
-     * modern web UI. Everything else in the classic text index is a location
+     * modern UI. Everything else in the classic text index is a location
      * screen, menu dump, or ANSI/ASCII art panel that the modern UI replaces
      * with its own layout and background art.
      */
@@ -594,13 +617,13 @@ export class Output {
     // ── RIP graphics ─────────────────────────────────────────────────────
 
     async showRip(fname: string, update?: boolean): Promise<void> {
-        if (this.modern) return;
-        if (update === undefined) update = true;
-        if (this.ripindex[fname] === undefined) {
-            return;
-        }
-        if (update) this.lastrip = fname;
         const lines = this.ripindex[fname];
+        if (lines) await this.showRipLines(fname, lines, update);
+    }
+
+    async showRipLines(section: string, lines: string[], update = true): Promise<void> {
+        if (this.modern) return;
+        if (update) this.lastrip = section;
 
         // Synchronously update session.rows and session.cols from the RIP section's
         // |w command so that sln() auto-pagination and word wrapping use the correct
@@ -616,7 +639,7 @@ export class Output {
         // Web clients can consume RIP as a structured side-channel message.
         // CLI/telnet fall back to the traditional line-by-line rendering path.
         if (this.ripSender) {
-            this.ripSender(fname, lines);
+            this.ripSender(section, lines);
             this.sclrscr();
             this.curlinenum = 1;
             return;
@@ -700,12 +723,19 @@ export class Output {
     }
 
     async showStats(revived = false, morning?: string[], returnNotices?: string[]): Promise<void> {
+        // Providers are read-only and swallow their own errors. Compute once so
+        // the report is scrollable only when they actually add rows for this player.
+        const extraStats = this.extraStatsProvider ? [...this.extraStatsProvider(this.player)] : [];
+        const achievements = this.achievementsProvider?.(this.player);
         // A scrollable morning report needs one prompt after all rows. A
         // terminal page break here would split it before the view is emitted.
-        const spouses = await this.requireIo.withViewOutput(async () => {
-            this.scrollableReport = !!(morning?.length || returnNotices?.length) && !!this.requireIo.events?.viewsActive;
+        const scrollable = !!this.requireIo.events?.viewsActive
+            && (!!morning?.length || !!returnNotices?.length
+                || extraStats.length > 0 || achievements !== undefined);
+        const { spouses } = await this.requireIo.withViewOutput(async () => {
+            this.scrollableReport = scrollable;
             try {
-                return await this.writeStats();
+                return await this.writeStats(extraStats, achievements);
             } finally {
                 this.scrollableReport = false;
             }
@@ -713,7 +743,10 @@ export class Output {
         await this.more({
             kind: 'character', complete: true,
             data: {
-                spouses, ...(revived ? { revived } : {}),
+                spouses,
+                ...(extraStats.length > 0 ? { extraStats } : {}),
+                ...(achievements ? { achievements } : {}),
+                ...(revived ? { revived } : {}),
                 ...(morning?.length ? { morning } : {}),
                 ...(returnNotices?.length ? { returnNotices } : {}),
                 ...(this.player.inn && (morning?.length || returnNotices?.length) ? { atInn: true } : {}),
@@ -721,7 +754,9 @@ export class Output {
         });
     }
 
-    private async writeStats(): Promise<string[]> {
+    private async writeStats(
+        extraStats: ExtraStatLine[], achievements?: AchievementSummary,
+    ): Promise<{ spouses: string[] }> {
         let tp: LoadedPlayerRecord | null;
         const spouses: string[] = [];
 
@@ -854,7 +889,26 @@ export class Output {
             await this.lln("`2You are wearing an `%Amulet of Accuracy`2.");
             await this.sln();
         }
-        return spouses;
+
+        for (const line of extraStats) {
+            if (line.kind === 'text') {
+                await this.lln('`2' + line.text);
+            } else {
+                await this.lln('`2You are carrying `%' + line.name
+                    + (line.quantity > 1 ? '`2 x`0' + prettyInt(line.quantity) : '') + '`2.');
+            }
+        }
+        if (extraStats.length > 0) await this.sln();
+        if (achievements) {
+            await this.lln("`2Achievement Score: `0" + prettyInt(achievements.score) + "`2 / `0" + prettyInt(achievements.maxScore));
+            for (const entry of achievements.entries) {
+                await this.lln("`" + (entry.earned ? '2' : '5') + (entry.earned ? '[Earned] ' : '[Locked] ')
+                    + '`0' + entry.name + '`2 (' + prettyInt(entry.score) + ' points)');
+                if (entry.description) await this.lln('  `0' + entry.description);
+            }
+            await this.sln();
+        }
+        return { spouses };
     }
 
     async announce(): Promise<void> {

@@ -1,6 +1,6 @@
 {
   "name": "lord-ts",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "Legend of the Red Dragon - Typescript / Node.js port",
   "main": "server.js",
   "engines": {
@@ -49,6 +49,7 @@
   },
   "dependencies": {
     "@sentry/node": "^11.29.0",
+    "ajv": "8.18.0",
     "better-sqlite3": "^13.2.0",
     "filenamify": "^7.0.3",
     "handlebars": "^4.7.10",

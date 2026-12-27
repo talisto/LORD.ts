@@ -1,0 +1,367 @@
+@verreq 500
+@#INSTALL
+@eventname "The Silver Hart's Oath"
+@authid town.silver-hart
+@version 1.0.0
+@stateversion 1
+@author "The Silver Hart Keepers"
+
+@setting discoveryChancePercent NUMBER 25 MIN 0 MAX 100
+@setting wellVigil BOOLEAN TRUE
+
+@state sworn BOOLEAN FALSE
+@state resolved BOOLEAN FALSE
+@state epilogue BOOLEAN FALSE
+@state oath_complete BOOLEAN FALSE
+@state honor INTEGER 0 MIN 0 MAX 2
+@state forest_wins INTEGER 0 MIN 0 MAX 100
+@state pledge INTEGER 0 MIN 0 MAX 6
+
+@item dispatch "Sealed dispatch" STACK 1
+@item pin "Silver Hart pin" STACK 1 KEEPSAKE "Worn after the oath is fulfilled"
+@item charm "Traveler's silver charm" STACK 1 TOKEN KEEPSAKE "A token of the Silver Hart's favor"
+
+@stamps oath-sworn oathkeeper paid-oath kept-dispatch burned-dispatch friend-of-the-hart hart-remembers oath-complete lamp-lighter well-keeper well-riddle traveler-met stag-felled camp-friend thief-cache well-pledge bard-song
+
+@world lamps MIN 0 MAX 6
+
+@news "Lanterns burn at the Town well for the Silver Hart." WHEN (&world.lamps >= 1 AND &day >= 1)
+@news "The Silver Hart's Well Keeper is {holder:well-keeper}." WHEN &claimed.well-keeper
+
+@target FOREST.VICTORY find-knight OFFER KNIGHT CHANCE &config.discoveryChancePercent LIMIT 1 WEIGHT 2 WHEN (NOT &quest.sworn = TRUE AND NOT &quest.resolved = TRUE AND &item.dispatch < 1 AND CANCARRY(dispatch))
+@target FOREST.VICTORY tally-wins DO WHEN &quest.forest_wins < 100
+  @increment &quest.forest_wins BY 1
+@end
+@target TOWN.ENTER meet-vell OFFER VELL LIMIT 1 FROM FOREST WHEN (&item.dispatch >= 1 AND NOT &quest.resolved = TRUE)
+@target TOWN.ENTER hart-gift OFFER PIN LIMIT 1 WHEN (&quest.resolved = TRUE AND NOT &quest.epilogue = TRUE AND &quest.honor = 2 AND CANCARRY(pin))
+@target TOWN.ENTER wear-pin OFFER OATH LIMIT 1 WHEN (&item.pin >= 1 AND NOT &quest.oath_complete = TRUE)
+@target TOWN.ENTER confess OFFER CONFESSION LIMIT 1 WHEN (&quest.resolved = TRUE AND &item.dispatch >= 1)
+@target TOWN.ENTER hart-nod OFFER NOD LIMIT 1 WHEN (&quest.resolved = TRUE AND NOT &quest.epilogue = TRUE AND &item.pin < 1 AND &item.dispatch < 1 AND (&quest.honor = 0 OR &quest.honor = 1))
+@target TOWN.ENTER receive-charm RECEIVE TRAVELER LIMIT 1 WEIGHT 2 WHEN (&item.charm < 1 AND NOT &beacon)
+@target TOWN.LEAVE well-blessing DO LIMIT 1 TO FOREST WHEN &stamp.lamp-lighter
+  @givegold 5
+@end
+@target INN.ENTER bard-song OFFER SONG LIMIT 1 WHEN (&stamp.lamp-lighter AND NOT &stamp.bard-song AND &day >= 1)
+
+@stats ITEM dispatch
+@stats ITEM pin
+@stats ITEM charm
+@stats "The Silver Hart's Oath is complete." WHEN &quest.oath_complete = TRUE
+@stats "The harts count your Forest victories." WHEN &quest.forest_wins >= 1
+@stats "You have pledged lanterns at the forest camp." WHEN &quest.pledge >= 1
+@stats "You are the Well Keeper." WHEN &stamp.well-keeper
+@stats "The ballad of the Silver Hart lingers in your ears." WHEN &stamp.bard-song
+@stats "A charm waits at the well for another traveler." WHEN &beacon
+
+@achievement oath-sworn 5 "Oath Sworn" "Accept the wounded ranger's sealed dispatch." WHEN &stamp.oath-sworn
+@achievement keeper 10 "Keeper of the Oath" "Return the sealed dispatch to Vell." WHEN &stamp.oathkeeper
+@achievement friend 20 "Friend of the Hart" "Settle the ranger's last request." WHEN &quest.oath_complete = TRUE
+@achievement woodward 10 "Warden of the Wood" "Count two Forest victories for the Silver Hart." WHEN &quest.forest_wins >= 2
+@achievement lamplighter 10 "Lamplit Oath" "Light a lantern at the Silver Hart's well." WHEN (&stamp.lamp-lighter AND &world.lamps >= 1)
+@achievement keeper-of-well 15 "Keeper of the Well" "Claim the Well Keeper's cup at the Town well." WHEN &stamp.well-keeper
+@achievement stag-slayer 15 "The Hollow Stag" "Lay the Hollow Stag low at the ranger's camp." WHEN &stamp.stag-felled
+@achievement traveler 10 "Traveler's Charm" "Accept a traveler's charm left at the well." WHEN &stamp.traveler-met
+@achievement camp-friend 10 "Friend of the Camp" "Answer the trail riddle at the forest camp." WHEN &stamp.camp-friend
+@achievement ballad 5 "Ballad of the Hart" "Hear the bard sing of the Silver Hart." WHEN &stamp.bard-song
+
+@enemy hollow-stag
+  @name "The Hollow Stag"
+  @weapon "Thorned antlers"
+  @hp 6 * &player.level + 18
+  @strength 1 * &player.level + 5
+  @death "The Hollow Stag bows its head and crumbles into a drift of oak leaves."
+@end
+
+@target TOWN.MENU finish-oath J "Wear the Silver Hart pin" SCENE OATH MODES ansi,ui WHEN (&item.pin >= 1 AND NOT &quest.oath_complete = TRUE)
+@target TOWN.MENU well-lantern U "Tend the Silver Hart's well" DESTINATION WELL MODES ansi,ui AT 76 44 16 24
+@target FOREST.MENU forest-camp C "Visit the ranger's camp" DESTINATION CAMP MODES ansi,ui,rip AT 60 34 16 24
+
+@#KNIGHT
+@heading "Beneath the Old Oak"
+@art "art/forest.webp" ALT "Sunlight cuts through the trees of the Forest."
+@sound confirm
+@display
+`7A wounded ranger slumps against an oak, clutching a sealed dispatch.
+`!He presses it toward you and whispers: "Find Vell by the Town well."
+@enddisplay
+@menu DEFAULT L
+  @option P "Promise to deliver it" DO
+    @giveitem dispatch 1
+    @set &quest.sworn TO TRUE
+    @stamp oath-sworn
+    @result "You tuck the sealed dispatch inside your cloak. The ranger exhales and closes his eyes."
+  @end
+  @option T "Take it without a word" DO
+    @giveitem dispatch 1
+    @set &quest.sworn TO TRUE
+    @result "You take the sealed dispatch. The ranger watches you go in silence."
+  @end
+  @option L "Leave him be" EXIT
+@endmenu
+
+@#VELL
+@heading "A Debt at the Well"
+@art "art/well.webp" ALT "A stone well in the Town Square."
+@sound coin
+@display
+`7Vell waits by the well, turning a Silver Hart pin between her fingers.
+`!"You carry a dispatch sealed by the harts," she says.
+@enddisplay
+@menu DEFAULT W
+  @option H "Hand over the dispatch" DO
+    @takeitem dispatch 1
+    @set &quest.resolved TO TRUE
+    @increment &quest.honor BY 2
+    @stamp oathkeeper
+    @result "Vell breaks the seal and reads. \"You kept your word,\" she says softly."
+  @end
+  @option A "Ask what the oath is worth" NEXT BARGAIN
+  @option R "Read the dispatch first" NEXT READ
+  @option W "Walk away" EXIT
+@endmenu
+
+@#BARGAIN
+@heading "What an Oath Is Worth"
+@art "art/well.webp" ALT "A stone well in the Town Square."
+@sound coin
+@display
+`7"Words are cheap," Vell says. "What do you want for it?"
+`!A Silver Hart pin glints in her palm.
+@enddisplay
+@menu DEFAULT W
+  @option P "Take the pin and hand it over" DO
+    @takeitem dispatch 1
+    @giveitem pin 1
+    @set &quest.resolved TO TRUE
+    @increment &quest.honor BY 1
+    @stamp paid-oath
+    @result "Vell trades the pin for the dispatch. \"A fair bargain, if not a noble one.\""
+  @end
+  @option G "Ask for nothing and hand it over" DO
+    @takeitem dispatch 1
+    @set &quest.resolved TO TRUE
+    @increment &quest.honor BY 2
+    @stamp oathkeeper
+    @result "Vell nods, surprised. \"Then the harts owe you a kindness.\""
+  @end
+  @option B "Back to Vell" BACK
+  @option W "Keep the dispatch" EXIT
+@endmenu
+
+@#READ
+@heading "The Sealed Dispatch"
+@art "art/well.webp" ALT "A stone well in the Town Square."
+@sound confirm
+@display
+`7The seal cracks under your thumb. The dispatch names the ranger you found and a debt owed to the harts.
+`!Vell watches you, waiting.
+@enddisplay
+@menu DEFAULT W
+  @option H "Press the seal shut and hand it over" DO
+    @takeitem dispatch 1
+    @set &quest.resolved TO TRUE
+    @increment &quest.honor BY 2
+    @stamp oathkeeper
+    @result "You press the broken seal shut and pass the dispatch to Vell. \"You read it and still brought it to me,\" she says."
+  @end
+  @option B "Burn it and tell Vell he died bravely" DO
+    @takeitem dispatch 1
+    @set &quest.resolved TO TRUE
+    @increment &quest.honor BY 1
+    @stamp burned-dispatch
+    @result "You tell Vell the ranger died bravely, then feed the dispatch to the fire. She bows her head. \"Then his last words stay with you.\""
+  @end
+  @option K "Keep it and say it held only orders" DO
+    @set &quest.resolved TO TRUE
+    @stamp kept-dispatch
+    @result "You close your hand over the dispatch. Vell studies your face, then turns back to the well."
+  @end
+  @option R "Back to Vell" BACK
+  @option W "Step back" EXIT
+@endmenu
+
+@#PIN
+@heading "The Silver Hart Pin"
+@art "art/well.webp" ALT "A stone well in the Town Square."
+@sound victory
+@display
+`7Vell is gone, but a Silver Hart pin lies on the rim of the well.
+`!Her voice carries from beyond the square: "Wear it well."
+@enddisplay
+@menu DEFAULT D
+  @option A "Accept the Silver Hart pin" DO
+    @giveitem pin 1
+    @set &quest.epilogue TO TRUE
+    @stamp friend-of-the-hart
+    @result "You take the Silver Hart pin from the rim of the well. It catches the morning light."
+  @end
+  @option D "Not today" EXIT
+@endmenu
+
+@#OATH
+@heading "The Last Promise"
+@art "art/well.webp" ALT "A stone well in the Town Square."
+@sound victory
+@display
+`7The Silver Hart pin warms in your palm as you reach the well.
+`!One last promise waits to be kept.
+@enddisplay
+@menu DEFAULT N
+  @option O "Fasten the pin and finish the oath" DO
+    @set &quest.epilogue TO TRUE
+    @set &quest.oath_complete TO TRUE
+    @stamp oath-complete
+    @letter "The Oath Is Kept for {name}" "Dear {name}, on day {day} {he} fastened the Silver Hart's pin at the well. {He} kept {his} word, and the harts will remember {him}. Let this letter be {his} proof: let {Him} be known as a friend of the Silver Hart, and let {His} door stay open to {him}."
+    @result "You fasten the Silver Hart pin to your cloak. The oath is fulfilled."
+  @end
+  @option N "Keep the pin a little longer" EXIT
+@endmenu
+
+@#CONFESSION
+@heading "Only Orders"
+@art "art/well.webp" ALT "A stone well in the Town Square."
+@sound heal
+@display
+Vell is drawing water. A boy in a ranger's cloak holds the pail.
+`!The boy asks, "Did my father write anything for me?"
+You feel the broken seal through the lining of your coat.
+@enddisplay
+@menu DEFAULT W
+  @option G "Give the boy his father's letter" DO
+    @takeitem dispatch 1
+    @set &quest.epilogue TO TRUE
+    @set &quest.oath_complete TO TRUE
+    @stamp hart-remembers
+    @result "Vell starts to speak, then stops. The boy takes her hand and reads his father's words aloud."
+  @end
+  @option W "Walk away" EXIT
+@endmenu
+
+@#NOD
+@heading "An Oath Remembered"
+@art "art/well.webp" ALT "A stone well in the Town Square."
+@sound confirm
+@display
+`7Vell stands across the square and meets your eyes.
+`!She gives you a single, silent nod.
+@enddisplay
+@menu DEFAULT W
+  @option N "Return the nod" DO
+    @set &quest.epilogue TO TRUE
+    @set &quest.oath_complete TO TRUE
+    @stamp hart-remembers
+    @result "You nod back. Some oaths are remembered without a word."
+  @end
+  @option W "Walk on" EXIT
+@endmenu
+
+@#WELL
+@heading "The Well at Dusk"
+@art "art/well.webp" ALT "A stone well in the Town Square."
+@sound heal
+@display
+`$The Silver Hart's well waits beneath the old stones.
+`7A ring of iron lantern hooks circles the rim.
+@enddisplay
+@divider
+@writeln "`7A brass cup rests on the stones beside a carved riddle."
+@any "`7Water drips somewhere in the dark." | "`7The rope creaks softly against the rim." | "`7A chill wind carries the smell of oak leaves."
+@menu DEFAULT W
+  @option L "Light a lantern for the Silver Hart (3 gold)" DO WHEN (&world.lamps < 6 AND &player.gold >= 3)
+    @takegold 3
+    @addworld lamps BY 1
+    @stamp lamp-lighter
+    @result "You drop a coin in the cup and light a lantern. Its glow joins the others around the well."
+  @end
+  @option C "Claim the cup of the Well Keeper" DO WHEN (NOT &claimed.well-keeper AND &world.lamps >= 1)
+    @claim well-keeper
+    @result "{name} claims the cup of the Well Keeper. The well keeps {his} name in trust."
+  @end
+  @option R "Answer the riddle carved on the rim" ASK "What do the Silver Harts guard above all?" MATCH "oath" "the oath" DO WHEN (NOT &stamp.well-riddle AND &config.wellVigil = TRUE)
+    @stamp well-riddle
+    @givegold 10
+    @result "The rim hums under your fingers. \"The oath,\" you answer, and a hidden drawer drops ten gold into the cup."
+    @fail "The lanterns flicker. The well does not answer."
+  @end
+  @option B "Leave a charm at the well for the next traveler" DO WHEN NOT &beacon
+    @beacon "{name} left a charm at the Silver Hart's well on day {day}. Take it, and keep {his} oath as {he} did."
+    @result "You tuck a silver charm into the hollow stone for another traveler to find."
+  @end
+  @option W "Walk away from the well" EXIT
+@endmenu
+
+@#TRAVELER
+@heading "A Charm from the Well"
+@art "art/well.webp" ALT "A stone well in the Town Square."
+@sound confirm
+@display
+`7A small silver charm rests in the hollow stone beside a folded note.
+`!The note is signed by {sender}: "{note}"
+@enddisplay
+@menu DEFAULT L
+  @option T "Take the traveler's charm" DO WHEN CANCARRY(charm)
+    @giveitem charm 1
+    @stamp traveler-met
+    @result "{name} tucks the charm away. The note crumbles to dust."
+  @end
+  @option L "Leave it for someone else" EXIT
+@endmenu
+
+@#CAMP
+@heading "The Ranger's Camp"
+@art "art/forest.webp" ALT "Sunlight cuts through the trees of the Forest."
+@sound confirm
+@display
+`7A cold fire pit sits beneath a lean-to of green branches.
+`!A crude trail shrine bears the mark of the Silver Hart.
+@enddisplay
+@divider
+@writeln "`7A hollow stag's trail leads into the brush behind the camp."
+@any "`7The fire pit is long cold." | "`7Something moves beyond the tree line." | "`7A strip of cloth flutters from the shrine."
+@menu DEFAULT L
+  @option F "Face the Hollow Stag" DO WHEN (NOT &stamp.stag-felled AND &player.forest_fights >= 1)
+    @battle hollow-stag
+    @stamp stag-felled
+    @givegold 25
+    @result "The Hollow Stag bows its head and crumbles into leaves. A purse of 25 gold lies on the trail."
+  @end
+  @option N "Answer the trail riddle" ASK "How many points crown the Silver Hart?" NUMBER MATCH "8" DO WHEN NOT &stamp.camp-friend
+    @stamp camp-friend
+    @givegold 10
+    @result "The shrine clicks open. \"Eight points,\" the carved hart seems to say, and ten gold spill into your hand."
+    @fail "The wind stirs the leaves. That is not the number."
+  @end
+  @option P "Pledge lanterns for the well" ASK "How many lanterns will you light at the Silver Hart's well?" NUMBER STORE &quest.pledge DO WHEN &quest.pledge < 1
+    @stamp well-pledge
+    @result "You carve your pledge into the camp post. The harts will hold you to it."
+    @fail "The camp post will take no such number."
+  @end
+  @option T "Search the hollow tree" DO WHEN (&player.class = "thief" AND NOT &stamp.thief-cache)
+    @stamp thief-cache
+    @givegold 15
+    @result "Your fingers find a loose knot in the hollow tree. Inside is a small purse of 15 gold."
+  @end
+  @option L "Leave the camp" EXIT
+@endmenu
+
+@#SONG
+@heading "The Ballad of the Hart"
+@art "art/well.webp" ALT "A stone well in the Town Square."
+@sound confirm
+@display
+`7A bard in a silver cloak sings of a hart that kept its oath.
+`!The room goes quiet as {name} finds a stool by the fire.
+@enddisplay
+@any "`7A serving girl hums the chorus." | "`7Two travelers raise their cups at the line about the well." | "`7The harpist lets a single note hang in the air."
+@menu DEFAULT D
+  @option L "Listen to the ballad" DO
+    @stamp bard-song
+    @result "You listen until the last verse fades. The Silver Hart's story follows you back into the street."
+  @end
+  @option B "Buy the bard a round" DO WHEN (&player.gold >= 3 AND NOT &stamp.bard-song)
+    @takegold 3
+    @stamp bard-song
+    @result "You set three gold on the bard's table. The next verse is yours."
+  @end
+  @option D "Drink in silence" EXIT
+@endmenu

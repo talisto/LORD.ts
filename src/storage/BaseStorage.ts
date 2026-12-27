@@ -81,6 +81,7 @@ export class DbRecordFile implements IRecordFile {
 
         // eslint-disable-next-line @typescript-eslint/no-this-alias
         const self = this;
+        let reinitialized = false;
 
         rec.put = function (this: RecordData, _leaveLocked?: boolean): void {
             const data: Record<string, unknown> = {};
@@ -88,12 +89,14 @@ export class DbRecordFile implements IRecordFile {
                 const fname = field.prop;
                 data[fname] = this[fname] !== undefined ? this[fname] : field.def;
             }
-            self.storage.putRecord(self.tableName, this.Record, data);
+            self.storage.putRecord(self.tableName, this.Record, data, reinitialized);
+            reinitialized = false;
         };
 
         rec.unLock = function (): void {};
 
         rec.reInit = function (this: RecordData): void {
+            reinitialized = true;
             const defs = self._makeDefaults();
             for (const key of Object.keys(defs)) {
                 this[key] = defs[key];

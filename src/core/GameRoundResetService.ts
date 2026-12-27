@@ -84,44 +84,48 @@ export class GameRoundResetService {
                 }
             }
 
-            // Persist the cleared markers only after the outgoing winner has
-            // been safely appended to winner_history. Clearing state first
-            // would lose the champion if the history write failed.
-            if (stateRec) {
-                stateRec.won_by = -1;
-                stateRec.days = 0;
-                stateRec.married_to_seth = -1;
-                stateRec.married_to_violet = -1;
-                stateRec.put();
-            }
-
-            for (let i = 0; i < playerFile.length; i++) {
-                const rec = playerFile.get(i);
-                if (!rec) {
-                    continue;
-                }
-                const playerName = rec.name as string;
-                if (!playerName || playerName === 'X') {
-                    skippedCount += 1;
-                    continue;
+            const resetRecords = (): void => {
+                // Persist the cleared markers only after the outgoing winner has
+                // been safely appended to winner_history. Clearing state first
+                // would lose the champion if the history write failed.
+                if (stateRec) {
+                    stateRec.won_by = -1;
+                    stateRec.days = 0;
+                    stateRec.married_to_seth = -1;
+                    stateRec.married_to_violet = -1;
+                    stateRec.put();
                 }
 
-                const savedFields: Record<string, unknown> = {};
-                for (const field of this.KEEP_FIELDS) {
-                    savedFields[field] = rec[field];
-                }
+                for (let i = 0; i < playerFile.length; i++) {
+                    const rec = playerFile.get(i);
+                    if (!rec) {
+                        continue;
+                    }
+                    const playerName = rec.name as string;
+                    if (!playerName || playerName === 'X') {
+                        skippedCount += 1;
+                        continue;
+                    }
 
-                rec.reInit();
-                for (const field of this.KEEP_FIELDS) {
-                    rec[field] = savedFields[field];
+                    const savedFields: Record<string, unknown> = {};
+                    for (const field of this.KEEP_FIELDS) {
+                        savedFields[field] = rec[field];
+                    }
+
+                    rec.reInit();
+                    for (const field of this.KEEP_FIELDS) {
+                        rec[field] = savedFields[field];
+                    }
+                    // Force every surviving player offline so a new round never
+                    // inherits stale session presence from the previous one.
+                    rec.on_now = false;
+                    rec.last_on_unix = 0;
+                    rec.put();
+                    resetCount += 1;
                 }
-                // Force every surviving player offline so a new round never
-                // inherits stale session presence from the previous one.
-                rec.on_now = false;
-                rec.last_on_unix = 0;
-                rec.put();
-                resetCount += 1;
-            }
+            };
+            if (storage.resetRoundRecords) storage.resetRoundRecords(resetRecords);
+            else resetRecords();
 
             if (fs.existsSync(notificationFlagPath)) {
                 fs.unlinkSync(notificationFlagPath);

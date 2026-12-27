@@ -14,10 +14,13 @@ import { PlayerIpHistoryPolicy } from '../PlayerIpHistoryPolicy';
 import { PlayerRelationPolicy } from '../PlayerRelationPolicy';
 import type Player from '../Player';
 import type { Settings, PlayerRecord, UiMode } from '../types';
+import type { ModHost } from '../mods/ModHost';
+import type { HookId } from '../mods/Contract';
 
 export class Bank {
     private classList: string[];
     private pendingResult?: { receipt: BankReceiptView; lines: string[] };
+    private pendingHook?: HookId;
 
     constructor(
         private io: IO,
@@ -26,6 +29,7 @@ export class Bank {
         private _player: Lazy<Player>,
         private _mail: Lazy<Mail>,
         private _ldyManager: Lazy<LdyManager>,
+        private mods?: ModHost,
     ) {
         this.classList = ["stranger", "warrior", "magician", "thief"];
     }
@@ -61,29 +65,46 @@ export class Bank {
     }
 
     async prompt(): Promise<void> {
+        const commands = this.mods?.commands('bank.menu', this.player) ?? [];
         await this.io.withViewOutput(async () => {
             if (this.modern) return;
             await this.io.sln();
             await this.io.lw("`2Gold In Hand: `0" + prettyInt(this.player.gold), 2);
             if (this.rip) await this.io.sln();
             await this.io.lln("`2Gold In Bank: `0" + prettyInt(this.player.bank));
-            if (!this.rip) await this.io.lln("`5The Bank `8(W,D,R,T,Q)  (? for menu)");
+            if (!this.rip) {
+                await this.io.lln("`5The Bank `8(W,D,R,T,Q)  (? for menu)");
+                for (const command of commands) {
+                    await this.io.lln("`2(`0" + command.key + "`2) `0" + command.label);
+                }
+            }
         });
         this.io.emitPrompt('bank_menu', [
             { key: 'W', label: 'Withdraw' },
             { key: 'D', label: 'Deposit' },
             { key: 'R', label: 'Return' },
             { key: 'T', label: 'Transfer' },
+            ...commands.map(command => ({
+                key: command.key, label: command.label,
+                ...(command.landmark ? { landmark: command.landmark } : {}),
+            })),
             { key: 'Q', label: 'Quit' },
         ], undefined, undefined, this.bankView('bank_menu'));
     }
 
     async run(): Promise<void> {
+        this.pendingHook = undefined;
         await this.menu();
+        if (this.mods && await this.mods.offer('bank.enter', this.player, 'town')) await this.menu();
         await this.prompt();
         let ch: string;
         do {
             ch = await this.io.commandPrompt();
+            if (this.mods && await this.mods.runCommand('bank.menu', ch, this.player)) {
+                await this.menu();
+                await this.prompt();
+                continue;
+            }
             switch (ch) {
                 case "W":
                     await this._withdraw();
@@ -124,8 +145,17 @@ export class Bank {
                     await this.io.sln();
                     break;
             }
+            if (this.mods && this.pendingHook) {
+                const hook = this.pendingHook;
+                this.pendingHook = undefined;
+                if (await this.mods.offer(hook, this.player)) {
+                    await this.menu();
+                    await this.prompt();
+                }
+            }
         } while ("RQ\r".indexOf(ch) === -1);
 
+        if (this.mods) await this.mods.offer('bank.leave', this.player, 'town');
         if (!this.player.leftbank) {
             this.player.leftbank = true;
             await this.ldyManager.runLeaveBankEvent();
@@ -196,6 +226,7 @@ export class Bank {
             this.player.bank -= amt;
             this.player.gold += amt;
             this.io.events?.emitEconomy('withdraw', amt);
+            if (this.mods) this.pendingHook = 'bank.withdraw';
         }
         if (this.rip || this.modern) {
             this.pendingResult = { receipt: result.receipt, lines: [result.line] };
@@ -272,6 +303,7 @@ export class Bank {
             this.player.gold -= amt;
             this.player.bank += amt;
             this.io.events?.emitEconomy('deposit', amt);
+            if (this.mods) this.pendingHook = 'bank.deposit';
         }
         if (this.rip || this.modern) {
             this.pendingResult = { receipt: result.receipt, lines: [result.line] };
@@ -424,6 +456,7 @@ export class Bank {
                 this.player.put();
                 BankTransferAmountPolicy.recordTransfer(this.mail.storage, this.player.time, this.player.Record, amt);
                 this.io.events?.emitEconomy('transfer', amt, undefined, { to: op?.name || 'Someone' });
+                if (this.mods) this.pendingHook = 'bank.transfer';
                 const line = "Done!  " + (op?.name || "Someone") + " will be notified!";
                 await this.io.withViewOutput(async () => {
                     await this.io.sln();

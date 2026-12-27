@@ -16,6 +16,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { IRecordFile, RecordFieldDef } from './IRecordFile';
 import { BaseStorage, DbRecordFile } from './BaseStorage';
+import { ModStore } from './ModStore';
 
 // ── Internal types ──────────────────────────────────────────────────────
 
@@ -44,6 +45,10 @@ interface TableInfoRow {
     name: string;
 }
 
+interface SchemaVersionRow {
+    schema_version: number;
+}
+
 interface PreparedStatements {
     get: Database.Statement;
     upsert: Database.Statement;
@@ -57,6 +62,7 @@ interface PreparedStatements {
 export class SqliteStorage extends BaseStorage {
     db: Database.Database;
     private _knownTables?: Set<string>;
+    private _modTablesCache?: { schemaVersion: number; present: boolean };
     private _stmtCache?: Record<string, PreparedStatements>;
     private _malformedRecordWarnings = new Set<string>();
     private _onlinePlayerIdsStmt?: Database.Statement;
@@ -176,7 +182,10 @@ export class SqliteStorage extends BaseStorage {
             this._ensureTable(tableName);
             this._stmtCache[tableName] = {
                 get: this.db.prepare(`SELECT data FROM ${tableName} WHERE idx = ?`),
-                upsert: this.db.prepare(`INSERT OR REPLACE INTO ${tableName} (idx, data) VALUES (?, ?)`),
+                // Player updates must fire the mod retirement trigger.
+                upsert: this.db.prepare(tableName === 'players'
+                    ? 'INSERT INTO players (idx, data) VALUES (?, ?) ON CONFLICT(idx) DO UPDATE SET data = excluded.data'
+                    : `INSERT OR REPLACE INTO ${tableName} (idx, data) VALUES (?, ?)`),
                 count: this.db.prepare(`SELECT COUNT(*) as cnt FROM ${tableName}`),
                 maxIdx: this.db.prepare(`SELECT MAX(idx) as maxIdx FROM ${tableName}`),
                 all: this.db.prepare(`SELECT idx, data FROM ${tableName} ORDER BY idx`),
@@ -224,9 +233,37 @@ export class SqliteStorage extends BaseStorage {
         return this._parseStoredRecord(tableName, index, row.data);
     }
 
-    putRecord(tableName: string, index: number, data: Record<string, unknown>): void {
+    /** One cached sqlite_master check shared by round and character resets, invalidated by schema changes. */
+    private _hasModTables(): boolean {
+        if (ModStore.tablesCreated(this.db)) return true;
+        const schema = this.db.prepare('PRAGMA schema_version').get() as SchemaVersionRow | undefined;
+        const schemaVersion = schema?.schema_version ?? 0;
+        if (this._modTablesCache?.schemaVersion === schemaVersion) return this._modTablesCache.present;
+        const present = !!this.db.prepare(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mod_actors' LIMIT 1",
+        ).get();
+        this._modTablesCache = { schemaVersion, present };
+        return present;
+    }
+
+    putRecord(tableName: string, index: number, data: Record<string, unknown>, reinitialized = false): void {
         const stmts = this._getStatements(tableName);
-        stmts.upsert.run(index, JSON.stringify(data));
+        const encoded = JSON.stringify(data);
+        if (tableName === 'players' && reinitialized) {
+            this.db.transaction(() => {
+                if (this._hasModTables()) ModStore.retire(this.db, index, true);
+                stmts.upsert.run(index, encoded);
+            }).immediate();
+        } else {
+            stmts.upsert.run(index, encoded);
+        }
+    }
+
+    resetRoundRecords(reset: () => void): void {
+        this.db.transaction(() => {
+            if (this._hasModTables()) ModStore.retire(this.db, undefined, true);
+            reset();
+        }).immediate();
     }
 
     countRecords(tableName: string): number {
@@ -529,7 +566,8 @@ export class SqliteStorage extends BaseStorage {
 
     private static readonly SYSTEM_TABLES = new Set([
         'players', 'state', 'game_log', 'mail', 'conversations',
-        'igm_data', 'config', 'users', 'sessions',
+        'igm_data', 'config', 'users', 'sessions', 'mod_actors',
+        'mod_world', 'mod_claims', 'mod_beacons',
     ]);
 
     listIgmTables(): Array<{ name: string; count: number }> {

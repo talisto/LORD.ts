@@ -34,6 +34,7 @@ import { PlayerRelationPolicy } from './PlayerRelationPolicy';
 import { PvpLootPolicy } from './PvpLootPolicy';
 import type { IStorage } from '@lordts/storage/IStorage';
 import type { IBattleCoordinator } from '@lordts/storage/IBattleCoordinator';
+import type { ModHost } from './mods/ModHost';
 
 class Battle {
     private battleHpMax = 0;
@@ -57,6 +58,7 @@ class Battle {
         private _storage: Lazy<IStorage>,
         private _battleCoordinator: Lazy<IBattleCoordinator>,
         private monsterStats: MonsterStats[][],
+        private mods?: ModHost,
     ) {}
 
     // ── UI mode accessors ────────────────────────────────────────────────
@@ -454,6 +456,7 @@ class Battle {
             if (!pfight) {
                 await this.io.lln("" + op.death);
             }
+            if (op.questEnemy) return;
             // DIFF: In 4.07, this was random(2) so more gold never happened.
             // rand(1,3) is what's used in the PHP version, and what we use here.
             switch (random(3)) {
@@ -520,6 +523,7 @@ class Battle {
             if (!pfight) {
                 await this.io.lln("" + op.death);
             }
+            if (op.questEnemy) return ret;
             // DIFF: In 4.07, this was random(2) so more gold never happened.
             // rand(1,3) is what's used in the PHP version, and what we use here.
             switch (random(3)) {
@@ -1527,6 +1531,7 @@ class Battle {
         await this.log.logLine("`2The `4Red Dragon `2has killed `5" + this.player.name + "`2!");
         this.io.events?.emitCombatEnd('defeat', 'The Red Dragon');
         this.io.events?.emitPlayer('death', { killedBy: 'The Red Dragon' });
+        if (this.mods) await this.mods.observe('character.died', this.player);
         await this.io.more();
     }
 
@@ -1606,6 +1611,7 @@ class Battle {
                 roundDays: this.state.days,
             });
             this.state.putState();
+            if (this.mods) await this.mods.observe('dragon.slain', this.player);
             await this.io.lln("`c`%** YOUR QUEST IS OVER **");
             await this.io.sln();
             await this.io.lln("`2You must indeed be the chosen one.  The ancient magic that kept the `4dragon `2alive is now truly no more.");
@@ -1617,6 +1623,7 @@ class Battle {
             throw new GameExitError();
         }
         this.state.putState();
+        if (this.mods) await this.mods.observe('dragon.slain', this.player);
         await this.io.lln("`c`%** YOUR QUEST IS NOT OVER **", 18);
         await this.io.sln();
         await this.io.lln("`2You are a hero.  Bards will sing of your deeds, but that doesn't mean your life doesn't go on.  ");

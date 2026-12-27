@@ -21,6 +21,8 @@
 
 'use strict';
 
+import type { ModLandmark, SceneSound, SceneTextLine } from './mods/Contract';
+
 // ── Event Payload Interfaces ────────────────────────────────────────────
 
 /** Base shape shared by every game event. */
@@ -90,6 +92,13 @@ export interface PromptOption {
     label: string;
     /** Optional LORD backtick formatting for clients that support coloured labels. */
     backtickLabel?: string;
+    /** Optional landmark for an eligible menu command. Removed from the emitted option. */
+    landmark?: ModLandmark;
+}
+
+/** A validated landmark rectangle carried at the top level of a menu prompt. */
+export interface MenuPromptLandmark extends ModLandmark {
+    key: string;
 }
 
 /**
@@ -303,10 +312,37 @@ export interface ShopPromptView extends PromptViewBase {
     data: ShopViewData;
 }
 
+/** Extra item or text rows shown in the ordinary character stats view. */
+export type ExtraStatLine =
+    | { kind: 'text'; text: string }
+    | { kind: 'item'; name: string; quantity: number };
+
+export interface AchievementEntry {
+    name: string;
+    description?: string;
+    score: number;
+    earned: boolean;
+}
+
+/** Derived achievement progress and score for a character. */
+export interface AchievementSummary {
+    score: number;
+    maxScore: number;
+    entries: AchievementEntry[];
+}
+
 /** Identifies the character report and adds relationships resolved for this page. */
 export interface CharacterPromptView extends PromptViewBase {
     kind: 'character';
-    data: { spouses: string[]; revived?: boolean; morning?: string[]; returnNotices?: string[]; atInn?: boolean };
+    data: {
+        spouses: string[];
+        revived?: boolean;
+        morning?: string[];
+        returnNotices?: string[];
+        atInn?: boolean;
+        extraStats?: ExtraStatLine[];
+        achievements?: AchievementSummary;
+    };
 }
 
 /** Identifies the current narrative pause. The prose remains in the output stream. */
@@ -341,7 +377,23 @@ export function flirtReply(character: FlirtPromptView['data']['character'], acce
     return { kind: 'flirt', complete: false, data: { character, accepted } };
 }
 
+// New fields are optional so clients built before structured scenes still accept version 1.
+export interface ModScenePromptView extends PromptViewBase {
+    kind: 'mod_scene';
+    data: {
+        phase: 'mod_choice' | 'mod_result';
+        title: string;
+        heading?: string;
+        artwork?: { id: string; alt: string };
+        lines: SceneTextLine[];
+        choices?: { key: string; label: string }[];
+        defaultKey?: string;
+        sound?: SceneSound;
+    };
+}
+
 export type PromptView =
+    | ModScenePromptView
     | ReportPromptView
     | FlirtPromptView
     | TavernGamePromptView
@@ -355,6 +407,7 @@ export type PromptView =
     | BattlePromptView;
 
 export type PromptViewInput =
+    | Omit<ModScenePromptView, 'version' | 'serial' | 'source'>
     | Omit<ReportPromptView, 'version' | 'serial' | 'source'>
     | Omit<FlirtPromptView, 'version' | 'serial' | 'source'>
     | Omit<TavernGamePromptView, 'version' | 'serial' | 'source'>
@@ -381,6 +434,8 @@ export interface PromptEvent extends GameEventBase {
     defaultValue?: string;
     /** Optional versioned presentation view, only when negotiated and opted in. */
     view?: PromptView;
+    /** Landmarks declared by eligible commands on this menu, at most eight. */
+    landmarks?: MenuPromptLandmark[];
     /** Parent-assigned source. Module prompts always use 'module'. */
     source?: 'core' | 'module';
 }
@@ -718,6 +773,22 @@ export class GameEvents {
     ): void {
         // '?' is a terminal-only 'show menu' key that has no place in GUI button lists.
         const uiOptions = options.filter(o => o.key !== '?');
+        const landmarks: MenuPromptLandmark[] = [];
+        for (const option of uiOptions) {
+            if (option.landmark && landmarks.length < 8) {
+                landmarks.push({
+                    key: option.key, x: option.landmark.x, y: option.landmark.y,
+                    w: option.landmark.w, h: option.landmark.h,
+                });
+            }
+        }
+        const payloadOptions = landmarks.length > 0
+            ? uiOptions.map(option => {
+                if (!option.landmark) return option;
+                const { landmark: _landmark, ...plain } = option;
+                return plain;
+            })
+            : uiOptions;
         this._promptSerial += 1;
         const moduleScoped = this._moduleScopes.size > 0;
         const includeView = !moduleScoped && !!viewInput &&
@@ -727,9 +798,10 @@ export class GameEvents {
             category: 'prompt',
             event: 'menu',
             promptId,
-            options: uiOptions,
+            options: payloadOptions,
             ...(inputMode ? { inputMode } : {}),
             ...(defaultValue !== undefined ? { defaultValue } : {}),
+            ...(landmarks.length > 0 ? { landmarks } : {}),
             ...(moduleScoped ? { source: 'module' as const } : {}),
             ...(includeView ? {
                 view: {

@@ -1,3 +1,5 @@
+import type { ResolvedModEnemy } from '../mods/Contract';
+import type { ModHost } from '../mods/ModHost';
 /**
  * Forest - The Forest location for LORD.
  *
@@ -62,6 +64,7 @@ class Forest {
         private monsterStats: MonsterStats[][],
         public castles: CastleStats[],
         private _storage: Lazy<IStorage>,
+        private mods?: ModHost,
     ) {
         this.over = false;
         this.curlinenum = 1;
@@ -97,9 +100,10 @@ class Forest {
 
     async darkhorseTavern(): Promise<void> {
         this.io.events?.emitNavigation('enter', 'dark_horse_tavern');
-        await new DarkhorseTavern(this.io, this._uiMode, this.player, this.state, this.settings, this.log, this.redDragonInn, this.blackjack).run();
+        await new DarkhorseTavern(this.io, this._uiMode, this.player, this.state, this.settings, this.log, this.redDragonInn, this.blackjack, this.mods).run();
         this.io.events?.emitNavigation('leave', 'dark_horse_tavern');
         this.io.events?.emitNavigation('enter', 'forest');
+        if (this.mods && await this.mods.offer('forest.enter', this.player, 'darkcloak')) await this.menu(false);
     }
 
     private async findLostGold(): Promise<void> {
@@ -477,7 +481,7 @@ class Forest {
 
     // ── Daily combat loop ─────────────────────────────────────────────
 
-    private async lookToKill(): Promise<void> {
+    private async lookToKill(): Promise<boolean> {
         let tmp: number;
 
         this.io.sclrscr();
@@ -548,12 +552,68 @@ class Forest {
             if (this.player.dead) {
                 await this.handleEventDeath();
             }
-            return;
+            if (this.mods && await this.mods.offer('forest.event', this.player)) await this.menu(false);
+            return false;
         }
 
         const mnum = this.pickForestMonsterNumber();
         const enemy = this.loadMonster(mnum);
+        await this.fightForestEnemy(enemy);
+        if (enemy.hp < 1) {
+            this.io.foreground(15);
+            await this.io.sln();
+            await this.io.lln("You have killed " + enemy.name + "`%!");
+            await this.io.sln();
+            this.io.foreground(2);
+            let goldGained = 0;
+            if (enemy.gold > 0) {
+                tmp = this.player.gold;
+                this.player.gold += enemy.gold;
+                if (this.player.gold > 2000000000) {
+                    this.player.gold = 2000000000;
+                }
+                goldGained = this.player.gold - tmp;
+                if (tmp === this.player.gold) {
+                    await this.io.sln("You don't find any gold, but you do get");
+                } else {
+                    await this.io.lw("`2You receive `0" + prettyInt(this.player.gold - tmp) + " `2gold, and", 2);
+                }
+            } else {
+                await this.io.sln("You don't find any gold, but you do get");
+            }
+            await this.io.lln("`0 " + prettyInt(enemy.exp) + "`2 experience!", 0);
+            const expBefore = this.player.exp;
+            this.player.exp += enemy.exp;
+            if (this.player.exp > 2000000000) {
+                this.player.exp = 2000000000;
+                this.io.foreground(10);
+                await this.io.sln("Wow, you have a LOT of experience!", 0);
+            }
+            this.io.events?.emitCombatEnd('victory', enemy.name, goldGained, this.player.exp - expBefore);
+            await this.io.sln();
+            await this.io.more();
+            await this.dailyMaint.tournamentCheck();
+        }
+        if (enemy.hp >= 1 && this.mods && await this.mods.offer('forest.fled', this.player)) {
+            await this.menu(false);
+        }
+        if (this.rip && this.lastrip != "FORFIGHT") await this.io.showRip("FORFIGHT");
+        return enemy.hp < 1;
+    }
+
+    /** Quest battles share the Forest cost, combat prompts and death path. */
+    async fightQuestEnemy(template: ResolvedModEnemy): Promise<boolean> {
+        const enemy: Monster = { ...template, is_forest: true, questEnemy: true, gold: 0, exp: 0 };
+        await this.fightForestEnemy(enemy);
+        this.player.put();
+        if (enemy.hp > 0) return false;
+        this.io.events?.emitCombatEnd('victory', enemy.name, 0, 0);
+        return true;
+    }
+
+    private async fightForestEnemy(enemy: Monster): Promise<void> {
         this.player.forest_fights -= 1;
+        if (enemy.questEnemy) this.player.put();
         this.io.events?.emitCombatEncounter({
             name: enemy.name,
             hp: enemy.hp,
@@ -594,42 +654,6 @@ class Forest {
             }
             throw new GameExitError();
         }
-        if (enemy.hp < 1) {
-            this.io.foreground(15);
-            await this.io.sln();
-            await this.io.lln("You have killed " + enemy.name + "`%!");
-            await this.io.sln();
-            this.io.foreground(2);
-            let goldGained = 0;
-            if (enemy.gold > 0) {
-                tmp = this.player.gold;
-                this.player.gold += enemy.gold;
-                if (this.player.gold > 2000000000) {
-                    this.player.gold = 2000000000;
-                }
-                goldGained = this.player.gold - tmp;
-                if (tmp === this.player.gold) {
-                    await this.io.sln("You don't find any gold, but you do get");
-                } else {
-                    await this.io.lw("`2You receive `0" + prettyInt(this.player.gold - tmp) + " `2gold, and", 2);
-                }
-            } else {
-                await this.io.sln("You don't find any gold, but you do get");
-            }
-            await this.io.lln("`0 " + prettyInt(enemy.exp) + "`2 experience!", 0);
-            const expBefore = this.player.exp;
-            this.player.exp += enemy.exp;
-            if (this.player.exp > 2000000000) {
-                this.player.exp = 2000000000;
-                this.io.foreground(10);
-                await this.io.sln("Wow, you have a LOT of experience!", 0);
-            }
-            this.io.events?.emitCombatEnd('victory', enemy.name, goldGained, this.player.exp - expBefore);
-            await this.io.sln();
-            await this.io.more();
-            await this.dailyMaint.tournamentCheck();
-        }
-        if (this.rip && this.lastrip != "FORFIGHT") await this.io.showRip("FORFIGHT");
     }
 
     // ── Dragon's lair ──────────────────────────────────────────────────
@@ -696,6 +720,7 @@ class Forest {
     }
 
     async prompt(): Promise<void> {
+        const commands = this.mods?.commands('forest.menu', this.player) ?? [];
         await this.io.sln();
         await this.io.lw("`2HitPoints: (`0" + prettyInt(this.player.hp) + "`2 of `0" + prettyInt(this.player.hp_max) + "`2)", 2);
         if (this.rip) await this.io.sln();
@@ -711,6 +736,11 @@ class Forest {
             }
             await this.io.sln("Q)  (? for menu)", 0);
         }
+        if (!this.modern) {
+            for (const command of commands) {
+                await this.io.lln("`2(`0" + command.key + "`2) `0" + command.label);
+            }
+        }
         const opts = [
             { key: 'L', label: 'Look for Something to Kill' },
             { key: 'H', label: 'Healers Hut' },
@@ -719,6 +749,10 @@ class Forest {
         if (this.player.horse) {
             opts.push({ key: 'T', label: 'Take Horse To DarkCloak Tavern' });
         }
+        opts.push(...commands.map(command => ({
+            key: command.key, label: command.label,
+            ...(command.landmark ? { landmark: command.landmark } : {}),
+        })));
         this.io.emitPrompt('forest_menu', opts);
     }
 
@@ -933,12 +967,18 @@ class Forest {
         let over = false;
         this.io.sclrscr();
         await this.menu();
+        if (this.mods && await this.mods.offer('forest.enter', this.player, 'town')) await this.menu();
         do {
             if (this.rip && this.lastrip != "FOREST") await this.io.showRip("FOREST");
             await this.prompt();
             ch = await this.io.commandPrompt(undefined, undefined, false);
             if (!this.rip && !this.modern && ch !== "J") {
                 await this.io.sln(ch, 0);
+            }
+            if (this.mods && await this.mods.runCommand('forest.menu', ch, this.player)) {
+                await this.menu(false);
+                if (this.player.dead) over = true;
+                continue;
             }
             switch (ch) {
                 case "B":
@@ -959,6 +999,7 @@ class Forest {
                 case "Q":
                 case "\r":
                     over = true;
+                    if (this.mods) await this.mods.offer('forest.leave', this.player, 'town');
                     break;
                 // DIFF: Removed explicit space handling...
                 case "V":
@@ -998,7 +1039,10 @@ class Forest {
                         await this.io.sln();
                         await this.io.more({ kind: 'recovery', complete: false, data: { phase: 'exhausted' } });
                     } else {
-                        await this.lookToKill();
+                        const victory = await this.lookToKill();
+                        if (victory && this.mods && await this.mods.offer('forest.victory', this.player)) {
+                            await this.menu(false);
+                        }
                         if (this.player.dead) {
                             over = true;
                         }
@@ -1035,8 +1079,12 @@ class Forest {
                     await this.io.sln();
                     break;
                 case "H":
-                    await this.healers.run();
-                    if (this.rip) await this.menu(false);
+                    await this.healers.run('forest');
+                    if (this.mods && await this.mods.offer('forest.enter', this.player, 'healers')) {
+                        await this.menu(false);
+                    } else if (this.rip) {
+                        await this.menu(false);
+                    }
                     break;
                 case "?":
                     if (this.player.expert) {

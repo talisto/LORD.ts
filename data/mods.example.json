@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "policy": {
+    "maxAutomaticOffersPerDay": 2,
+    "automaticOffers": true,
+    "maxGoldGivenPerDay": 10000
+  },
+  "mods": [
+    {
+      "path": "mods/town.silver-hart/1.0.0/town.silver-hart.ldy2",
+      "settings": {"discoveryChancePercent": 25}
+    }
+  ]
+}

@@ -16,6 +16,8 @@ import type DailyMaint from '../DailyMaint';
 import type { Settings, LoadedPlayerRecord, UiMode } from '../types';
 
 export class Violet {
+    private marriageCompleted = false;
+
     constructor(
         private io: IO,
         private state: State,
@@ -36,9 +38,16 @@ export class Violet {
 
     // ── Violet interactions ───────────────────────────────────────────
 
+    takeMarriageCompleted(): boolean {
+        const completed = this.marriageCompleted;
+        this.marriageCompleted = false;
+        return completed;
+    }
+
     async flirtWithViolet(): Promise<boolean> {
         let ch: string;
 
+        this.marriageCompleted = false;
         if (this.player.sex === 'F') {
             if (this.rip)
                 await this.io.showRip('W1');
@@ -262,6 +271,7 @@ export class Violet {
             await this.io.sln();
             this.player.seen_violet = false;
             this.io.events?.emitSocial('marriage', { spouse: 'Violet' });
+            this.marriageCompleted = true;
             await this.log.logLine('`2`#Violet`2 has `%MARRIED `0'+this.player.name+'`2!!!!!\n`2She `%QUITS`2 her job at the bar to the towns dismay!');
             await this.dailyMaint.tournamentCheck();
         }

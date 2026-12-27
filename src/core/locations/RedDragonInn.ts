@@ -26,6 +26,8 @@ import { BankTransferAmountPolicy } from '../BankTransferAmountPolicy';
 import { BACKTICK_FG_MAP } from '@lordts/util/Backtick';
 import { exitText, GameExitError } from '../GameExitError';
 import type { LdyManager } from '../lady/LdyManager';
+import type { ModHost } from '../mods/ModHost';
+import type { Place } from '../mods/Contract';
 import type { IStorage } from '@lordts/storage/IStorage';
 import {
     resolveDeathKnightUsePointDivisor,
@@ -51,6 +53,7 @@ export class RedDragonInn {
         private _uiMode: UiMode,
         private _ldyManager: Lazy<LdyManager>,
         private _storage: Lazy<IStorage>,
+        private mods?: ModHost,
     ) {}
 
     // ── Lazy-resolved dependencies ───────────────────────────────────────
@@ -921,7 +924,7 @@ export class RedDragonInn {
         }
     }
 
-    async run(): Promise<number> {
+    async run(origin: Place = 'town'): Promise<number> {
         let ch: string;
         let ret: number = 0;
         let done: boolean = false;
@@ -949,14 +952,22 @@ export class RedDragonInn {
         this.player.inn = false;
         this.io.sclrscr();
         await menu();
+        if (this.mods && await this.mods.offer('inn.enter', this.player, origin)) {
+            if (this.player.dead) return ret;
+            await menu();
+        }
 
         do {
             await this.mail.checkMail();
+            const commands = this.mods?.commands('inn.menu', this.player) ?? [];
             this.io.foreground(5);
             if (!this.rip && !this.modern) {
                 await this.io.sln();
                 await this.io.lln("The Red Dragon Inn   `8(? for menu)");
                 await this.io.sln("(C,D,F,T,G,V,H,M,R)");
+                for (const command of commands) {
+                    await this.io.lln("`2(`0" + command.key + "`2) `0" + command.label);
+                }
             }
             ch = await this.io.commandPrompt('inn_menu', [
                 { key: 'C', label: 'Converse' },
@@ -967,12 +978,22 @@ export class RedDragonInn {
                 { key: 'V', label: 'View Stats' },
                 { key: 'H', label: 'Hear Seth Able' },
                 { key: 'M', label: 'Make Announcement' },
+                ...commands.map(command => ({
+                    key: command.key, label: command.label,
+                    ...(command.landmark ? { landmark: command.landmark } : {}),
+                })),
                 { key: 'R', label: 'Return' },
             ]);
+            if (this.mods && await this.mods.runCommand('inn.menu', ch, this.player)) {
+                await menu();
+                await this.io.sln();
+                continue;
+            }
             switch (ch) {
                 case "R":
                 case "Q":
                 case "\r":
+                    if (this.mods) await this.mods.offer('inn.leave', this.player, 'town');
                     done = true;
                     break;
                 case "?":
@@ -1009,24 +1030,45 @@ export class RedDragonInn {
                     }
                     if (this.player.dead) {
                         done = true;
+                        break;
                     }
+                    if (this.mods && await this.mods.offer('inn.bartender', this.player)) await menu();
                     break;
                 case "C":
                     await this.converse(false);
-                    if (this.rip || this.modern) await menu();
+                    if (this.mods && await this.mods.offer('inn.converse', this.player)) await menu();
+                    else if (this.rip || this.modern) await menu();
                     break;
-                case "H":
+                case "H": {
                     await this.bard.talkToBard();
-                    if (this.rip || this.modern) await menu();
+                    const married = this.bard.takeMarriageCompleted();
+                    if (this.player.dead) {
+                        done = true;
+                        break;
+                    }
+                    if (this.mods && await this.mods.offer('inn.bard', this.player)) await menu();
+                    else if (this.rip || this.modern) await menu();
+                    if (married && this.mods && await this.mods.offer('player.married', this.player)) {
+                        await menu();
+                    }
                     break;
+                }
                 case "M":
                     if (this.rip) await this.io.showRip("W5");
                     await this.io.announce();
                     if (this.rip || this.modern) await menu();
                     break;
-                case "F":
-                    if ((await this.violet.flirtWithViolet()) && (this.rip || this.modern)) await menu();
+                case "F": {
+                    const flirted = await this.violet.flirtWithViolet();
+                    const married = this.violet.takeMarriageCompleted();
+                    if (this.player.dead) break;
+                    if (this.mods && await this.mods.offer('inn.violet', this.player)) await menu();
+                    else if (flirted && (this.rip || this.modern)) await menu();
+                    if (married && this.mods && await this.mods.offer('player.married', this.player)) {
+                        await menu();
+                    }
                     break;
+                }
                 case "1":
                     if (this.rip) await this.io.showRip("LEGS");
                     break;

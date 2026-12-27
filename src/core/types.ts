@@ -36,7 +36,7 @@ import type { Turgons } from './locations/Turgons';
 import type Game from './Game';
 import type Player from './Player';
 import type State from './State';
-import type { GameEvents, PromptViewInput } from './GameEvents';
+import type { AchievementSummary, ExtraStatLine, GameEvents, PromptViewInput } from './GameEvents';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // Core IO Interface
@@ -123,6 +123,8 @@ export interface PlayerStats {
     fairy?: boolean;
     amulet?: boolean;
     skills?: { classId: number; rank: number; uses: number }[];
+    extraStats?: ExtraStatLine[];
+    achievements?: AchievementSummary;
 }
 
 /**
@@ -390,6 +392,7 @@ export interface Settings {
     use_fancy_more: boolean;
     safe_node: boolean;
     no_igms_allowed: boolean;
+    mods_enabled?: boolean;
     /** The BBS/realm name displayed to players (e.g. in IGM sleep messages). */
     system_name?: string;
     /** Optional IANA timezone name used to determine day boundaries (e.g. "America/Los_Angeles").
@@ -439,6 +442,7 @@ export interface Monster {
     is_dragon?: boolean;
     is_arena?: boolean;
     is_forest?: boolean;
+    questEnemy?: boolean;
     // Optional player properties (when pfight=true, op is a LoadedPlayerRecord)
     level?: number;
     sex?: string;

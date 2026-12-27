@@ -1,14 +1,14 @@
 /**
  * Modern display mode - text menu suppression tests.
  *
- * The Web UI renders prompt options from prompt events. Legacy terminal
+ * The Modern UI renders prompt options from prompt events. Legacy terminal
  * letter menus should stay hidden so raw terminal screens only contain
  * game prose and results.
  */
 
 import { TestHarness, makeDefaultPlayerRecord } from '../harness';
 
-describe('Modern Web UI menus', () => {
+describe('Modern UI menus', () => {
     let harness: TestHarness;
 
     afterEach(() => {

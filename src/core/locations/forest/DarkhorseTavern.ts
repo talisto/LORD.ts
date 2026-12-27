@@ -14,6 +14,7 @@ import type Player from '../../Player';
 import type RedDragonInn from '../../locations/RedDragonInn';
 import type { Settings } from '../../types';
 import type State from '../../State';
+import type { ModHost } from '../../mods/ModHost';
 
 type TavernGame = TavernGamePromptView['data']['game'];
 
@@ -27,10 +28,16 @@ class DarkhorseTavern {
         private log: Log,
         private redDragonInn: RedDragonInn,
         private blackjack: Blackjack,
+        private mods?: ModHost,
     ) {}
 
     get rip(): boolean { return this._uiMode.mode === 'rip'; }
     get modern(): boolean { return this._uiMode.mode === 'modern'; }
+
+    private async drawScreen(): Promise<void> {
+        if (this.rip) await this.io.showRip("CLOAK");
+        else if (!this.modern) await this.io.showTxt("CLOAK");
+    }
 
     // ── Tavern scene ────────────────────────────────────────────────────
 
@@ -38,12 +45,16 @@ class DarkhorseTavern {
         let dch: string;
         let gamesPlayed: number = 0;
 
-        if (this.rip) await this.io.showRip("CLOAK");
-        else if (!this.modern) await this.io.showTxt("CLOAK");
+        await this.drawScreen();
+        if (this.mods && await this.mods.offer('darkcloak.enter', this.player, 'forest')) await this.drawScreen();
         do {
+            const commands = this.mods?.commands('darkcloak.menu', this.player) ?? [];
             if (!this.rip && !this.modern) {
                 await this.io.sln();
                 await this.io.lln("`0DarkCloak Tavern `2(C,E,T,Y,D,G,W,R) (? for menu)");
+                for (const command of commands) {
+                    await this.io.lln("`2(`0" + command.key + "`2) `0" + command.label);
+                }
                 await this.io.sln();
                 await this.io.lw("`2Your command? : ", 2);
             }
@@ -55,6 +66,10 @@ class DarkhorseTavern {
                 { key: 'D', label: 'Daily News' },
                 { key: 'G', label: 'Gamble' },
                 { key: 'W', label: 'Visit the old man' },
+                ...commands.map(command => ({
+                    key: command.key, label: command.label,
+                    ...(command.landmark ? { landmark: command.landmark } : {}),
+                })),
                 { key: 'R', label: 'Return' },
             ]);
             dch = (await this.io.getkey()).toUpperCase();
@@ -62,6 +77,10 @@ class DarkhorseTavern {
                 dch = "R";
             }
             if (!this.rip && !this.modern) await this.io.sln(dch);
+            if (this.mods && await this.mods.runCommand('darkcloak.menu', dch, this.player)) {
+                await this.drawScreen();
+                continue;
+            }
             switch (dch) {
                 case "D":
                     await this.log.showLog();
@@ -73,20 +92,31 @@ class DarkhorseTavern {
                     break;
                 case "G":
                     if (this.rip) await this.io.showRip("GAMBLE");
-                    gamesPlayed = await this._gamble(gamesPlayed);
-                    if (this.rip) await this.io.showRip("CLOAK");
+                    {
+                        const gamble = await this._gamble(gamesPlayed);
+                        gamesPlayed = gamble.gamesPlayed;
+                        if (gamble.played && this.mods
+                            && await this.mods.offer('darkcloak.gamble', this.player)) {
+                            await this.drawScreen();
+                        } else if (this.rip) {
+                            await this.io.showRip("CLOAK");
+                        }
+                    }
                     break;
                 case "T":
                     await this._chance();
-                    if (this.rip) await this.io.showRip("CLOAK");
+                    if (this.mods && await this.mods.offer('darkcloak.chance', this.player)) await this.drawScreen();
+                    else if (this.rip) await this.io.showRip("CLOAK");
                     break;
                 case "W":
                     await this._oldMan();
-                    if (this.rip) await this.io.showRip("CLOAK");
+                    if (this.mods && await this.mods.offer('darkcloak.oldman', this.player)) await this.drawScreen();
+                    else if (this.rip) await this.io.showRip("CLOAK");
                     break;
                 case "C":
                     await this.redDragonInn.converse(true);
-                    if (this.rip) await this.io.showRip("CLOAK");
+                    if (this.mods && await this.mods.offer('darkcloak.bartender', this.player)) await this.drawScreen();
+                    else if (this.rip) await this.io.showRip("CLOAK");
                     break;
                 case "?":
                     if (this.rip) await this.io.showRip("CLOAK");
@@ -101,6 +131,8 @@ class DarkhorseTavern {
                     break;
             }
         } while (dch !== "R");
+
+        if (this.mods) await this.mods.offer('darkcloak.leave', this.player, 'forest');
 
         // 4% chance of a random blackjack encounter when leaving the tavern
         if (random(25) === 17) {
@@ -299,8 +331,9 @@ class DarkhorseTavern {
         this.player.gold -= bet;
     }
 
-    private async _gamble(gamesPlayed: number): Promise<number> {
+    private async _gamble(gamesPlayed: number): Promise<{ gamesPlayed: number; played: boolean }> {
         let bet: number;
+        let played = false;
 
         await this.io.lln("`c`%** GAMBLE TIME! **");
         await this.io.sln();
@@ -319,7 +352,7 @@ class DarkhorseTavern {
                     await this.io.getkey();
                 }
             }
-            return gamesPlayed;
+            return { gamesPlayed, played };
         }
 
         gamesPlayed += 1;
@@ -336,6 +369,7 @@ class DarkhorseTavern {
                     break;
                 }
                 await this._gambleNumberGuess(bet);
+                played = true;
                 break;
             case 1:
                 await this.io.sln("The old man stops etching on the table he is at and walks over to you.");
@@ -351,6 +385,7 @@ class DarkhorseTavern {
                     break;
                 }
                 await this._gambleMugGame(bet);
+                played = true;
                 break;
             case 2:
                 await this.io.sln("The old man stops etching on the table he is at and walks over to you.");
@@ -368,6 +403,7 @@ class DarkhorseTavern {
                     break;
                 }
                 await this._gambleDaggerThrow(bet);
+                played = true;
                 break;
         }
         await this.io.sln();
@@ -375,7 +411,7 @@ class DarkhorseTavern {
             this.io.emitPrompt('rip_continue', [{ key: '\r', label: 'Continue' }]);
             await this.io.getkey();
         }
-        return gamesPlayed;
+        return { gamesPlayed, played };
     }
 
     private async _showEnemyInfo(op: LoadedPlayerRecord): Promise<void> {
