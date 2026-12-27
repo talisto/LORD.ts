@@ -217,6 +217,7 @@ export interface ISession {
     setStatsHandler?(handler: (stats: PlayerStats) => void): void;
 
     /** Set the player stats provider callback. Optional - WebSocket only. */
+    invalidateStats?(): void;
     setStatsProvider?(provider: () => PlayerStats | null): void;
 
     /** Send a RIP graphics message. Optional - WebSocket only. */

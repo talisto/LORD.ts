@@ -31,6 +31,7 @@ import { GameExitError } from './GameExitError';
 import { recordWinner } from './WinnerHistory';
 import { sendGameOverNotification } from './net/AdminNotify';
 import { PlayerIpHistoryPolicy } from './PlayerIpHistoryPolicy';
+import { HiddenPlayerPolicy } from './HiddenPlayerPolicy';
 import { PlayerRelationPolicy } from './PlayerRelationPolicy';
 import { PvpLootPolicy } from './PvpLootPolicy';
 import type { IStorage } from '@lordts/storage/IStorage';
@@ -1693,15 +1694,16 @@ class Battle {
         let out: string[];
         let where: string | null;
 
-        await this.io.sln("Who would you like to attack?");
-        const atk = await this.player.findPlayer();
+        const selected = this.io.takeSelectedPlayer();
+        if (selected === null) await this.io.sln("Who would you like to attack?");
+        const atk = selected !== null ? selected : await this.player.findPlayer();
         if (atk === -1) {
             await this.io.sln("No warriors found.");
         } else if (atk === this.player.Record) {
             await this.io.sln("You wish to attack yourself?!!  You decide against it.");
         } else {
             enemy = this.player.playerGet(atk);
-            if (!enemy) {
+            if (!enemy || (selected !== null && !HiddenPlayerPolicy.isVisiblePlayer(this.storage, enemy))) {
                 await this.io.sln("Player not found.");
                 return false;
             }
@@ -1740,6 +1742,15 @@ class Battle {
                 );
                 this.io.foreground(2);
                 if (ch === "Y") {
+                    if (selected !== null) {
+                        const current = this.player.playerGet(atk);
+                        if (!current || current.name !== enemy.name || current.real_name !== enemy.real_name ||
+                            !HiddenPlayerPolicy.isVisiblePlayer(this.storage, current) || current.dead || current.inn) {
+                            await this.io.sln("Player not found.");
+                            return false;
+                        }
+                        enemy = current;
+                    }
                     await this.io.showRip("BATTLE");
                     await this.attackPlayer(enemy, false);
                 }
@@ -1802,6 +1813,7 @@ class Battle {
 
     async slaughterOthers(): Promise<void> {
         let ch = '';
+        let listRoster: Array<{ record: number; name: string }> | undefined;
 
         this.io.sclrscr();
         if (!this.player.expert) {
@@ -1825,11 +1837,21 @@ class Battle {
                 { key: 'W', label: 'Write in dirt' },
                 { key: 'R', label: 'Return' },
                 { key: '?', label: 'Menu' },
-            ], undefined, ch === 'L' ? { kind: 'report', complete: false, data: { topic: 'rankings' } } : undefined);
+            ], undefined, ch === 'L'
+                ? {
+                    kind: 'report', complete: false,
+                    data: { topic: 'rankings', ...(listRoster ? { roster: listRoster } : {}) },
+                }
+                : undefined);
             switch (ch) {
-                case "L":
-                    await this.io.showBuffer(this.rankings.generateRankings(false, true, false), true, true, this.io.events?.viewsActive);
+                case "L": {
+                    const entries = this.rankings.getEntries();
+                    listRoster = this.io.events?.viewsActive
+                        ? entries.map(player => ({ record: player.Record, name: dispStr(player.name).trim() }))
+                        : undefined;
+                    await this.io.showBuffer(this.rankings.generateRankings(false, true, false, entries), true, true, this.io.events?.viewsActive);
                     break;
+                }
                 case "R":
                 case "Q":
                 case "\r":

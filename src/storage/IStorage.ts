@@ -37,6 +37,13 @@ export interface AuthStorageListUser {
     created_at: number;
 }
 
+export interface MailMetadata {
+    kind: 'mail' | 'duel_challenge' | 'arrival';
+    fromRecord?: number;
+    fromName?: string;
+    duelId?: string;
+}
+
 export interface MailLine {
     id: number;
     to_record: number;
@@ -89,7 +96,7 @@ export interface IStorage extends IRecordFileFactory {
 
     // ========== MAIL ==========
 
-    sendMail(toRecord: number, content: string): void;
+    sendMail(toRecord: number, content: string, metadata?: MailMetadata): void;
     getMail(toRecord: number): string[];
     hasMail(toRecord: number): boolean;
     deleteMail(toRecord: number): void;

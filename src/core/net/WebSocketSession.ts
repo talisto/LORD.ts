@@ -140,6 +140,11 @@ export class WebSocketSession implements ISession {
         this._getPlayerStats = provider;
     }
 
+    // Remote duel actions can change HP without any local keystroke.
+    invalidateStats(): void {
+        this._statsInputGeneration = -1;
+    }
+
     /**
      * Set the game event callback.
      * Called by the server to wire up game event delivery to the client.
@@ -320,7 +325,7 @@ export class WebSocketSession implements ISession {
 
         // Before the client waits for more input, push any pending stats update
         // so the browser HUD stays in sync with the latest server-side state.
-        // Only recompute after new input arrived or before the first send, then
+        // Recompute on input, explicit invalidation or the first send, then
         // suppress unchanged payloads (including idle wait loops).
         if (this._getPlayerStats && this._sendStatsMessage
             && this._inputGeneration !== this._statsInputGeneration) {

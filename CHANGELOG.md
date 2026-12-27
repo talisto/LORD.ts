@@ -7,6 +7,16 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Online duels pair the participants using a unique invitation ID. Modern sessions receive private activity, acceptance, initiative, turn and end events. Withdrawn and disconnected invitations expire even at the acceptance prompt. ANSI and RIP retain their existing combat commands and pacing.
+
+- Surviving a duel hit saves the new HP before the next exchange. Remote strikes refresh the HUD, including at defeat.
+
+- Mail delivery supplies sender and delivery metadata separately from mailbox content. Online Modern recipients receive `mail_notice` or `duel_challenge` events through `SessionManager`. Login announcements stay quiet.
+
+- Modern `return_to_town` and `slaughter_target` controls require the current prompt serial and consume it once. Returning to town follows explicit menu exits and stops at a question, editor, fight, game or module.
+
+- Slaughter Other Players now uses the same visible rankings snapshot for the report and clickable roster. The game checks the selected warrior again before attacking and retains the normal confirmation prompt.
+
 - Inactivity cleanup now treats the `time` "never played this cycle" sentinel (`2147483648`, set on round reset and legacy records) as game day `0` for `delete_days` and `del_1xp_days` checks. Players who have not logged in since a round reset are no longer permanently exempt from inactivity deletion.
 
 - Added `delete_warning_days` (`LORD_DELETE_WARNING_DAYS`, default `3`) to configure how many days before an inactivity deletion the web notification worker sends an opt-in warning email; `0` disables warnings.

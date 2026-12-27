@@ -495,7 +495,7 @@ describe('Mail', () => {
 
             expect(received).toHaveLength(1);
             expect(received[0].details).toEqual({
-                lines: 1,
+                lines: 1, opened: true,
                 text: ['The messenger brings a short note.'],
             });
         });

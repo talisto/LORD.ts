@@ -9,6 +9,7 @@
 
 import { PublicChannel } from './PublicChannel';
 import { GameContext } from '../GameContext';
+import { dispStr } from '@lordts/util/Util';
 import { stripBacktickCodes } from '@lordts/util/Backtick';
 import { exitText, GameExitError } from '../GameExitError';
 import type { IConnection } from './ConnectionTypes';
@@ -18,6 +19,9 @@ import type AuthManager from './AuthManager';
 import AuthHandler from './AuthHandler';
 import { SessionLogger } from './SessionLogger';
 import { HiddenPlayerPolicy } from '../HiddenPlayerPolicy';
+import { DuelSession } from './DuelSession';
+import { returnKeyForPrompt, type ReturnPrompt } from './ReturnToTown';
+import type { MailDeliveryNotice } from '../Mail';
 
 import * as Sentry from '@sentry/node';
 
@@ -35,6 +39,20 @@ interface ResizeMessage {
     type: 'resize';
     rows: number;
     cols: number;
+}
+
+interface ReturnToTownMessage {
+    type: 'return_to_town';
+}
+
+interface SlaughterTargetMessage {
+    type: 'slaughter_target';
+    record: number;
+}
+
+interface TrackedPrompt extends ReturnPrompt {
+    serial: number;
+    roster?: Map<number, string>;
 }
 
 export interface SessionManagerOptions {
@@ -177,6 +195,10 @@ export class SessionManager {
         // Build the game context
         const ctx = new GameContext(this.execDir, adapter, username, ripEnabled, remoteIp, nodeId, this.storage, uiEnabled, this.godModeEnabled, viewsEnabled);
         this.activeContexts.set(username, ctx);
+        ctx.mail.onDelivered = notice => this._notifyMailDelivery(notice);
+        const duels = new DuelSession(ctx, record => this._onlineContext(record)?.onlineBattle.duels);
+        ctx.onlineBattle.duels = duels;
+        ctx.mail.isCurrentChallenge = (record, id) => duels.matches(record, id);
 
         let entered = false;
         let unsubscribe: (() => void) | undefined;
@@ -185,12 +207,52 @@ export class SessionManager {
             unsubscribe = undefined;
         };
         const active = () => this.activeContexts.get(username) === ctx && conn.readyState === 1;
+
+        let serial = 0;
+        let lastPrompt: TrackedPrompt | null = null;
+        let returnSteps = 0;
+        const resetControls = () => {
+            lastPrompt = null;
+            returnSteps = 0;
+        };
+        const returnFromMenu = () => {
+            const prompt = lastPrompt;
+            const key = returnKeyForPrompt(prompt);
+            if (!key || !prompt || !active() || !ctx.modern || returnSteps >= 4) {
+                returnSteps = 0;
+                return;
+            }
+            lastPrompt = null;
+            returnSteps = prompt.promptId === 'main_menu' ? 0 : returnSteps + 1;
+            adapter.deliverKeys(key);
+        };
+
         ctx.log.onEntry = text => this.publicChannel.publish({ kind: 'news', text });
+        ctx.events.on(event => {
+            if (event.category === 'module' || event.category === 'combat') resetControls();
+            if (event.category === 'combat' || (event.category === 'prompt' && event.view?.kind === 'duel')) {
+                adapter.invalidateStats?.();
+            }
+            if (event.category === 'navigation') {
+                lastPrompt = null;
+                if (event.location === 'town' && event.event === 'enter') returnSteps = 0;
+            }
+            if (event.category !== 'prompt') return;
+            serial++;
+            const view = event.view;
+            const roster = view?.kind === 'report' && view.data.topic === 'rankings' && view.data.roster
+                ? new Map(view.data.roster.map(entry => [entry.record, entry.name]))
+                : undefined;
+            lastPrompt = { ...event, serial, roster };
+            if (event.promptId === 'main_menu') returnSteps = 0;
+            if (returnSteps) returnFromMenu();
+        });
         // The system login fires after the player record is saved, across all transports.
         ctx.events.on(event => {
             if (event.category !== 'system') return;
             if (event.event === 'logout') {
                 entered = false;
+                resetControls();
                 leaveChannel();
             }
             if (event.event !== 'login' || entered || !active()) return;
@@ -209,7 +271,9 @@ export class SessionManager {
             ctx.events.on((event) => {
                 if (conn.readyState === 1) {
                     const login = event.category === 'system' && event.event === 'login' && entered;
-                    conn.sendJson({ type: 'game_event', ...event, ...(login ? { channels: ['public'] } : {}) });
+                    const controls = event.category === 'prompt' && ctx.modern && lastPrompt
+                        ? { serial: lastPrompt.serial, canReturnToTown: !!returnKeyForPrompt(lastPrompt) } : {};
+                    conn.sendJson({ type: 'game_event', ...event, ...controls, ...(login ? { channels: ['public'] } : {}) });
                 }
             });
         }
@@ -263,6 +327,29 @@ export class SessionManager {
             if (msg && msg.type === 'ui_toggle') {
                 ctx.modern = msg.enabled as boolean;
             }
+            if (msg.type === 'return_to_town' || msg.type === 'slaughter_target') {
+                if (!active() || !ctx.modern || !lastPrompt || lastPrompt.source === 'module' ||
+                    msg.serial !== lastPrompt.serial) return;
+                if (msg.type === 'return_to_town') {
+                    returnFromMenu();
+                    return;
+                }
+                const record = msg.record;
+                if (lastPrompt.promptId !== 'slaughter_menu' || typeof record !== 'number' ||
+                    !lastPrompt.roster?.has(record)) return;
+                const name = lastPrompt.roster.get(record);
+                const target = ctx.player?.playerGet(record);
+                resetControls();
+                if (!target || !HiddenPlayerPolicy.isVisiblePlayer(ctx.storage, target) ||
+                    target.dead || target.inn || dispStr(target.name).trim() !== name) {
+                    // Refresh the list if a warrior disappeared while it was open.
+                    adapter.deliverKeys('L');
+                    return;
+                }
+                if (ctx.input.selectPlayer(record)) adapter.deliverKeys('S');
+                return;
+            }
+            if (msg.type === 'ui_toggle' || msg.type === 'rip_toggle') resetControls();
             if (!ctx.modern) {
                 leaveChannel();
             }
@@ -290,7 +377,7 @@ export class SessionManager {
 
         // ── Connection → Game (input via deliverKeys) ────────────────
         conn.on('message', (data: Buffer | string) => {
-            this._handleSessionMessage(data, adapter);
+            this._handleSessionMessage(data, adapter, resetControls);
         });
 
         // ── Telnet live resize (RFC 1073 NAWS) ───────────────────────
@@ -300,7 +387,9 @@ export class SessionManager {
         });
 
         conn.on('close', () => {
+            resetControls();
             leaveChannel();
+            duels.end('disconnected');
             console.log(`[session] ${username} disconnected`);
             ctx.markPlayerOffline();
             adapter.closeConnection();
@@ -308,6 +397,23 @@ export class SessionManager {
 
         // ── Run the game (async) ─────────────────────────────────────
         void this._runGameLoop(ctx, adapter, conn, username, sessionLogger).finally(leaveChannel);
+    }
+
+    private _onlineContext(record: number): GameContext | undefined {
+        if (!Number.isSafeInteger(record) || record < 0) return;
+        for (const ctx of this.activeContexts.values()) {
+            const player = ctx.player?.player;
+            if (player?.Record === record && player.on_now) return ctx;
+        }
+    }
+
+    private _notifyMailDelivery(notice: MailDeliveryNotice): void {
+        const ctx = this._onlineContext(notice.toRecord);
+        if (!ctx?.modern || notice.kind === 'arrival') return;
+        ctx.events.emitSocial(notice.kind === 'duel_challenge' ? 'duel_challenge' : 'mail_notice', {
+            ...(notice.fromName ? { fromName: dispStr(notice.fromName).trim() } : {}),
+            ...(notice.duelId ? { duelId: notice.duelId } : {}),
+        });
     }
 
     private _getPlayerStats(ctx: GameContext) {
@@ -324,7 +430,7 @@ export class SessionManager {
         const achievements = ctx.mods?.achievements(player);
         const p = player.player;
         return {
-            name: p.name,
+            name: dispStr(p.name).trim(),
             level: p.level,
             hp: p.hp,
             hp_max: p.hp_max,
@@ -358,16 +464,21 @@ export class SessionManager {
         };
     }
 
-    private _handleSessionMessage(data: Buffer | string, adapter: ISession): void {
+    private _handleSessionMessage(data: Buffer | string, adapter: ISession, onInput: () => void): void {
         const str = data.toString();
 
         // Handle JSON control messages from the client (optional - transport-specific)
         if (str.startsWith('{') && adapter.deliverControlMessage) {
             try {
                 const msg = JSON.parse(str) as RipToggleMessage | UiToggleMessage | ResizeMessage
+                    | ReturnToTownMessage | SlaughterTargetMessage
                     | { type: 'subscribe' | 'unsubscribe'; channel: string };
                 if (msg.type === 'subscribe' || msg.type === 'unsubscribe') {
                     adapter.deliverControlMessage(msg);
+                    return;
+                }
+                if (msg.type === 'return_to_town' || msg.type === 'slaughter_target') {
+                    adapter.deliverControlMessage(msg as unknown as Record<string, unknown>);
                     return;
                 }
                 // Inject Enter so the game loop re-renders the current menu in the new mode
@@ -392,6 +503,7 @@ export class SessionManager {
             } catch (_e) { /* not JSON - treat as keystroke data */ }
         }
 
+        if (str) onInput();
         adapter.deliverKeys(str);
     }
 
@@ -417,6 +529,8 @@ export class SessionManager {
                 conn.send('\r\n\x1b[1;31m*** Internal error: ' + (error?.message || e) + ' ***\x1b[0m\r\n');
             }
         } finally {
+            ctx.onlineBattle.duels?.end('disconnected');
+            if (ctx.onlineBattle.duels?.id && this.activeContexts.get(username) === ctx) ctx.onlineBattle.obCleanup();
             sessionLogger?.close();
             ctx.markPlayerOffline();
 

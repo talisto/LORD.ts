@@ -24,9 +24,16 @@ describe('Modern UI menus', () => {
 
     test('Slaughter lists players without repeating the menu block', async () => {
         modern();
+        harness.context.player!.allPlayers = () => [harness.player!];
         harness.context.rankings.generateRankings = jest.fn().mockReturnValue('Legend - Player Rankings\n  TestHero');
         const buffers: string[] = [];
         harness.context.io.showBuffer = jest.fn(async (buffer: string) => { buffers.push(String(buffer)); });
+        const prompts: Array<{ data?: { roster?: unknown } } | undefined> = [];
+        harness.context.events.on(event => {
+            if (event.category === 'prompt' && event.promptId === 'slaughter_menu') {
+                prompts.push(event.view as { data?: { roster?: unknown } } | undefined);
+            }
+        });
         harness.queueKeys('L', 'R');
 
         await harness.context.battle.slaughterOthers();
@@ -35,6 +42,28 @@ describe('Modern UI menus', () => {
         expect(harness.outputContains('Slaughter Other Players')).toBe(false);
         expect(harness.outputContains('(S,L,E,W,R)')).toBe(false);
         expect(harness.outputContains('? for menu')).toBe(false);
+        expect(prompts[1]?.data?.roster).toEqual([{ record: harness.player!.Record, name: harness.player!.name }]);
+    });
+
+    test('a roster selection skips name entry and attacks the chosen player', async () => {
+        modern({ playerOverrides: { Record: 0, name: 'Rowan', pvp_fights: 1 } });
+        const rival = makeDefaultPlayerRecord({ Record: 1, name: 'Rival', sex: 'F', weapon: 'Axe' });
+        const players = [harness.player!, rival];
+        const ctxPlayer = harness.context.player!;
+        ctxPlayer.playerLength = () => players.length;
+        ctxPlayer.allPlayers = () => players;
+        ctxPlayer.playerGet = index => players[index];
+        let target: string | undefined;
+        harness.context.battle.attackPlayer = jest.fn(async (op) => { target = op.name; });
+        harness.context.input.selectPlayer(1);
+        harness.queueKeys('S', 'Y', 'R');
+
+        await harness.context.battle.slaughterOthers();
+
+        expect(target).toBe('Rival');
+        expect(harness.outputContains('Who would you like to attack?')).toBe(false);
+        expect(harness.outputContains('NAME:')).toBe(false);
+        expect(harness.outputContains('You hunt around for')).toBe(true);
     });
 
     test('Town, forest, tavern, bank, healers and trainers keep only prompt events', async () => {

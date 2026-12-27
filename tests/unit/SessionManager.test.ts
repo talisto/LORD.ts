@@ -255,4 +255,129 @@ describe('SessionManager', () => {
         expect(storage.getConfig).toHaveBeenCalledTimes(1);
         manager.shutdown();
     });
+
+    test('online mail and duel challenges emit realtime social events to the recipient', async () => {
+        const storage = new SqliteStorage(':memory:');
+        const manager = new SessionManager(projectRoot, projectRoot, storage, {} as AuthManager);
+        let finish!: () => void;
+        const waiting = new Promise<void>(resolve => { finish = resolve; });
+        const start = jest.spyOn(Game.prototype, 'start').mockImplementation(() => waiting);
+        const senderConn = new TestConnection();
+        senderConn.supportsJsonMessages = true;
+        const recipientConn = new TestConnection();
+        recipientConn.supportsJsonMessages = true;
+        const senderAdapter = new WebSocketSession();
+        const recipientAdapter = new WebSocketSession();
+        const attachPlayer = (user: string, name: string) => {
+            const ctx = manager['activeContexts'].get(user)!;
+            const player = ctx.player!.playerNew()!;
+            ctx.player!.player = player;
+            player.name = name;
+            player.real_name = user;
+            player.on_now = true;
+            player.put();
+            return { ctx, player };
+        };
+        try {
+            manager.startSession(senderConn, senderAdapter, 'sender', false, true, true);
+            manager.startSession(recipientConn, recipientAdapter, 'recipient', false, true, true);
+            const { ctx: senderCtx, player: sender } = attachPlayer('sender', 'Rowan');
+            const { player: recipient } = attachPlayer('recipient', 'Elara');
+            senderConn.sendJson.mockClear();
+            recipientConn.sendJson.mockClear();
+
+            await senderCtx.mail.mailTo(recipient.Record, 'hello');
+            expect(recipientConn.sendJson).toHaveBeenCalledWith(expect.objectContaining({
+                type: 'game_event', category: 'social', event: 'mail_notice',
+                details: { fromName: 'Rowan' },
+            }));
+            expect(senderConn.sendJson).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'mail_notice' }));
+
+            recipientConn.sendJson.mockClear();
+            await senderCtx.mail.mailTo(recipient.Record, '`o' + sender.Record);
+            expect(recipientConn.sendJson).toHaveBeenCalledWith(expect.objectContaining({
+                type: 'game_event', category: 'social', event: 'duel_challenge',
+                details: { fromName: 'Rowan' },
+            }));
+        } finally {
+            finish();
+            await flushAsync();
+            start.mockRestore();
+            manager.shutdown();
+            storage.close();
+        }
+    });
+
+    test('content controls return to town and select slaughter roster targets at valid prompts', async () => {
+        const storage = new SqliteStorage(':memory:');
+        const manager = new SessionManager(projectRoot, projectRoot, storage, {} as AuthManager);
+        let finish!: () => void;
+        const waiting = new Promise<void>(resolve => { finish = resolve; });
+        const start = jest.spyOn(Game.prototype, 'start').mockImplementation(() => waiting);
+        const conn = new TestConnection();
+        conn.supportsJsonMessages = true;
+        const adapter = new WebSocketSession();
+        const deliver = jest.spyOn(adapter, 'deliverKeys');
+        try {
+            manager.startSession(conn, adapter, 'reader', false, true, true);
+            const ctx = manager['activeContexts'].get('reader')!;
+            const player = ctx.player!.playerNew()!;
+            ctx.player!.player = player;
+            player.name = 'Reader';
+            player.real_name = 'reader';
+            player.on_now = true;
+            player.put();
+
+            ctx.io.emitPrompt('forest_menu', [
+                { key: 'L', label: 'Look for Something to Kill' },
+                { key: 'R', label: 'Return to Town' },
+            ]);
+            conn.emit('message', Buffer.from('{"type":"return_to_town","serial":1}'));
+            expect(deliver).toHaveBeenLastCalledWith('R');
+
+            deliver.mockClear();
+            ctx.events.emitNavigation('enter', 'town');
+            ctx.io.emitPrompt('main_menu', [{ key: 'F', label: 'Forest' }]);
+            expect(deliver).not.toHaveBeenCalled();
+
+            ctx.io.emitPrompt('battle', [
+                { key: 'A', label: 'Attack' },
+                { key: 'R', label: 'Run' },
+            ]);
+            conn.emit('message', Buffer.from('{"type":"return_to_town","serial":3}'));
+            expect(deliver).not.toHaveBeenCalled();
+
+            const rival = ctx.player!.playerNew()!;
+            Object.assign(rival, { name: 'Rival', dead: false, inn: false, real_name: 'opponent' });
+            rival.put();
+            ctx.io.emitPrompt('slaughter_menu', [
+                { key: 'S', label: 'Search for player' },
+                { key: 'L', label: 'List players' },
+                { key: 'E', label: 'Examine the dirt' },
+                { key: 'W', label: 'Write in dirt' },
+                { key: 'R', label: 'Return' },
+            ], undefined, undefined, {
+                kind: 'report', complete: false,
+                data: { topic: 'rankings', roster: [{ record: rival.Record, name: 'Rival' }] },
+            });
+            const select = (serial: number, record: number) => conn.emit('message', JSON.stringify({
+                type: 'slaughter_target', record, serial,
+            }));
+            select(3, rival.Record);
+            select(4, 999);
+            expect(deliver).not.toHaveBeenCalled();
+            select(4, rival.Record);
+            select(4, rival.Record);
+            expect(deliver).toHaveBeenCalledTimes(1);
+            expect(deliver).toHaveBeenCalledWith('S');
+            expect(ctx.input.takeSelectedPlayer()).toBe(rival.Record);
+            expect(ctx.input.takeSelectedPlayer()).toBeNull();
+        } finally {
+            finish();
+            await flushAsync();
+            start.mockRestore();
+            manager.shutdown();
+            storage.close();
+        }
+    });
 });

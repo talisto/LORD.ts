@@ -741,7 +741,11 @@ export class Output {
             roster?.push(line);
             await this.lln(line);
             if (inhello && on[i].Record !== this.player.Record) {
-                await this.mail.mailTo(on[i].Record, "`0  " + this.player.name + " `2has entered the realm.");
+                await this.mail.mailTo(
+                    on[i].Record,
+                    "`0  " + this.player.name + " `2has entered the realm.",
+                    { arrival: true },
+                );
             }
         }
         if (this.rip || (this.modern && !inhello)) await this.sln();
@@ -1354,8 +1358,8 @@ export class Output {
                 this.storage.clearQuoteBuffer(this.player.Record);
                 to = parseInt(str.substr(2), 10);
                 oop = this.player.playerGet(to);
-                if (oop) await this.onlineBattle.handleOnlineChallenge(oop);
-                return false;
+                if (oop) await this.onlineBattle.handleOnlineChallenge(oop, str.split(':')[1]);
+                return true;
             case 'P':
                 await this.marriage.handleMarryProposal(parseInt(str.substr(2), 10));
                 return true;

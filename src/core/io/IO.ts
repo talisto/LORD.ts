@@ -192,6 +192,14 @@ export class IO {
         return this.input.getkey();
     }
 
+    selectPlayer(record: number): boolean {
+        return this.input.selectPlayer(record);
+    }
+
+    takeSelectedPlayer(): number | null {
+        return this.input.takeSelectedPlayer();
+    }
+
     async getstr(options?: GetstrOptions): Promise<string> {
         const opts = options || {};
         const x = opts.x || 0;

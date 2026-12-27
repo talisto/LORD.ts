@@ -28,6 +28,9 @@ export class Input {
     /** Sysop god mode interceptor; non-null only when the sysop has unlocked god mode. */
     godMode: GodMode | null;
 
+    /** One-shot target selected from a structured roster instead of typed input. */
+    private _selectedPlayer: number | null = null;
+
     constructor(
         public settings: Settings,
         private _uiMode: UiMode,
@@ -38,6 +41,20 @@ export class Input {
         this.curlinenum = 1;
         this._io = null;
         this.godMode = null;
+    }
+
+    /** Queue a player record chosen from a roster picker. */
+    selectPlayer(record: number): boolean {
+        if (this._selectedPlayer !== null || !Number.isSafeInteger(record) || record < 0) return false;
+        this._selectedPlayer = record;
+        return true;
+    }
+
+    /** Consume the queued roster selection, if any. */
+    takeSelectedPlayer(): number | null {
+        const selected = this._selectedPlayer;
+        this._selectedPlayer = null;
+        return selected;
     }
 
     get timeout(): number { return this.settings.timeout; }

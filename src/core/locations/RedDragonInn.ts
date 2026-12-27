@@ -228,7 +228,7 @@ export class RedDragonInn {
                             " `2gold\n";
                         mstr += "  to your account.\n";
                         mstr += "`b" + this.player.kids * 1000 * this.player.level + "\n";
-                        await this.mail.mailTo(this.player.Record, mstr);
+                        await this.mail.mailTo(this.player.Record, mstr, { system: true });
                     }
                 }
             }

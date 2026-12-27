@@ -18,8 +18,12 @@ import type Log from './Log';
 import type DailyMaint from './DailyMaint';
 import { PlayerIpHistoryPolicy } from './PlayerIpHistoryPolicy';
 import { PlayerRelationPolicy } from './PlayerRelationPolicy';
-import type { IStorage } from '@lordts/storage/IStorage';
+import type { IStorage, MailMetadata } from '@lordts/storage/IStorage';
 import type { ModHost } from './mods/ModHost';
+
+export interface MailDeliveryNotice extends MailMetadata {
+    toRecord: number;
+}
 
 /*
  * Mail lines are displayed through Output.lw with extension processing. Lines
@@ -46,6 +50,10 @@ function mailDisplayLines(lines: string[]): string[] {
 }
 
 class Mail {
+    /** Optional realtime delivery observer supplied by the session manager. */
+    onDelivered?: (notice: MailDeliveryNotice) => void;
+    isCurrentChallenge?: (record: number, id?: string) => boolean;
+
     constructor(
         public io: IO,
         public fileUtils: FileUtils,
@@ -423,9 +431,18 @@ class Mail {
         const lr = this.lastrip;
 
         if (this.storage.hasMail(this.player.Record)) {
-            const lines = this.storage.getMail(this.player.Record);
+            const lines = this.storage.getMail(this.player.Record).filter(line => {
+                if (!this.isCurrentChallenge || !line.startsWith('`o')) return true;
+                const [record, id] = line.slice(2).split(':');
+                return this.isCurrentChallenge(Number(record), id);
+            });
             const paged = lines.length >= this.io.rows - 1;
             this.storage.deleteMail(this.player.Record);
+            if (!lines.length) return;
+            // Challenge prompts clear the terminal. Keep ordinary letters available
+            // for the Modern reading panel after the duel has been resolved.
+            const letters = this.modern ? lines.filter(line => !line.startsWith('`o')) : [];
+            if (letters.length) this.io.events?.emitSocial('mail_opened');
             if (this.rip) {
                 if (lr != "W1" && lr != "W5" && lr != "W3" && lr != "W4") await this.io.showRip("W4");
             }
@@ -438,10 +455,10 @@ class Mail {
             }
             await this.io.showBuffer(lines.join('\n'), true, true);
             await this.io.sln();
-            if (this.modern && !paged && !isInteractiveMail(lines)) {
+            if (letters.length && !paged && !isInteractiveMail(letters)) {
                 this.io.events?.emitSocial('mail_received', {
-                    lines: lines.length,
-                    text: mailDisplayLines(lines),
+                    lines: letters.length, opened: true,
+                    text: mailDisplayLines(letters),
                 });
             }
             if (this.mods) await this.mods.observe('mail.received', this.player);
@@ -554,7 +571,9 @@ class Mail {
         } while (l.length >= 5);
         // Append sender record ID so the mail renderer can offer a reply prompt
         msgLines.push("`-" + format("%03d", this.player.Record));
-        this.storage.sendMail(to, msgLines.join('\n'));
+        this.deliverMail(to, msgLines.join('\n'), {
+            kind: 'mail', fromRecord: this.player.Record, fromName: this.player.name,
+        });
         await this.io.sln();
         await this.io.sln("Mail sent!");
         if (to === this.player.Record) {
@@ -567,9 +586,24 @@ class Mail {
         }
     }
 
+    private deliverMail(toRecord: number, content: string, metadata: MailMetadata): void {
+        this.storage.sendMail(toRecord, content, metadata);
+        if (metadata.kind === 'arrival' || metadata.fromRecord === toRecord) return;
+        try {
+            this.onDelivered?.({ toRecord, ...metadata });
+        } catch (_e) {
+            // Notice observers must never interfere with mail delivery.
+        }
+    }
+
     // eslint-disable-next-line @typescript-eslint/require-await -- async required: callers await this
-    async mailTo(to: number, mail: string): Promise<void> {
-        this.storage.sendMail(to, mail);
+    async mailTo(to: number, mail: string, options?: { arrival?: boolean; duelId?: string; system?: boolean }): Promise<void> {
+        const kind = options?.arrival ? 'arrival' : mail.startsWith('`o') ? 'duel_challenge' : 'mail';
+        this.deliverMail(to, mail, {
+            kind,
+            ...(!options?.system ? { fromRecord: this.player.Record, fromName: this.player.name } : {}),
+            ...(options?.duelId ? { duelId: options.duelId } : {}),
+        });
     }
 
     /** Write a system letter into a player's existing mailbox without prompting. */
@@ -581,7 +615,7 @@ class Mail {
             '`l',
             ...body.split('\n').map(line => '  `0' + line),
         ];
-        this.storage.sendMail(toRecord, lines.join('\n'));
+        this.deliverMail(toRecord, lines.join('\n'), { kind: 'mail', fromName: 'Seth Able' });
     }
 
     private async _sendRomanticMail(op: LoadedPlayerRecord, to: number): Promise<boolean | null> {

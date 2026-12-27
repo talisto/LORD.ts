@@ -634,6 +634,7 @@ export class Bard {
                                                 this.player.name +
                                                 "`2 was seen" +
                                                 "  `2attempting to seduce your husband!",
+                                            { system: true },
                                         );
                                         await this.io.moreNoMail(flirtReply('seth', true));
                                         await this.io.lln("`2You have caused the bard to falter!");

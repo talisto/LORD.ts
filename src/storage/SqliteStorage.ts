@@ -16,7 +16,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { IRecordFile, RecordFieldDef } from './IRecordFile';
 import { BaseStorage, DbRecordFile } from './BaseStorage';
-import type { MailboxSummary, MailLine } from './IStorage';
+import type { MailboxSummary, MailLine, MailMetadata } from './IStorage';
 import { ModStore } from './ModStore';
 
 // ── Internal types ──────────────────────────────────────────────────────
@@ -351,7 +351,10 @@ export class SqliteStorage extends BaseStorage {
 
     // ── Mail ────────────────────────────────────────────────────────────
 
-    sendMail(toRecord: number, content: string): void {
+    /** Observe successful deliveries without exposing mailbox contents. */
+    onMailDelivered?: (toRecord: number, metadata: MailMetadata) => void;
+
+    sendMail(toRecord: number, content: string, metadata?: MailMetadata): void {
         const lines = content.split('\n');
         const stmt = this.db.prepare('INSERT INTO mail (to_record, line) VALUES (?, ?)');
         const insertMany = this.db.transaction((lines: string[]) => {
@@ -360,6 +363,9 @@ export class SqliteStorage extends BaseStorage {
             }
         });
         insertMany(lines);
+        if (content.trim() && !content.trimStart().startsWith('`o')) {
+            this.onMailDelivered?.(toRecord, metadata ?? { kind: 'mail' });
+        }
     }
 
     getMail(toRecord: number): string[] {

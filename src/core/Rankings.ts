@@ -31,9 +31,9 @@ class Rankings {
 
     // ── Rankings display ─────────────────────────────────────────────
 
-    generateRankings(all: boolean = false, on: boolean = false, inn: boolean = false): string {
+    /** Visible players for a rankings view, in display order. */
+    getEntries(all: boolean = false, inn: boolean = false): LoadedPlayerRecord[] {
         const a: LoadedPlayerRecord[] = [];
-        const lines: string[] = [];
 
         // `all` includes dead and inn players, `inn` limits the list to inn
         // occupants, and the default view shows only active adventurers.
@@ -53,6 +53,11 @@ class Rankings {
         a.sort(function (a: LoadedPlayerRecord, b: LoadedPlayerRecord): number {
             return b.exp - a.exp;
         });
+        return a;
+    }
+
+    generateRankings(all: boolean = false, on: boolean = false, inn: boolean = false, a = this.getEntries(all, inn)): string {
+        const lines: string[] = [];
         lines.push("");
         lines.push("");
         lines.push("`>`%Legend Of The Red Dragon " + this.ver + " - Player Rankings");

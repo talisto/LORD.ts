@@ -6,7 +6,8 @@
  * outcome handling (loot, death, fleeing) via IBattleCoordinator.
  */
 
-import { random, time, prettyInt } from '@lordts/util/Util';
+import type { DuelSession } from './net/DuelSession';
+import { random, time, prettyInt, dispStr } from '@lordts/util/Util';
 import Lazy from '@lordts/util/Lazy';
 import type { IBattleCoordinator } from '@lordts/storage/IBattleCoordinator';
 import type { LoadedPlayerRecord, UiMode, Settings, MonsterStats } from './types';
@@ -21,6 +22,8 @@ import { PvpLootPolicy } from './PvpLootPolicy';
 import type { ModHost } from './mods/ModHost';
 
 class OnlineBattle {
+    /** Network sessions share invitation state. Standalone doors retain their own coordinator. */
+    duels?: DuelSession;
     /** Prevents the attacker from sending a second taunt message in the same exchange. */
     private cantaunt: boolean;
 
@@ -68,6 +71,7 @@ class OnlineBattle {
     // ── Battle lock and message IPC helpers ────────────────────────────
 
     obCleanup(): void {
+        this.duels?.leave();
         // War messages carry duel requests and strike results, while battle
         // messages are free-form taunts. Clear both channels and the fight lock
         // so later duels never inherit stale state.
@@ -108,7 +112,7 @@ class OnlineBattle {
 
     private fighterView(record: Player | LoadedPlayerRecord): DuelFighterView {
         return {
-            name: record.name,
+            name: dispStr(record.name).trim(),
             hp: Math.max(0, record.hp),
             hpMax: Math.max(0, record.hp_max),
             str: record.str,
@@ -128,6 +132,7 @@ class OnlineBattle {
             complete: false,
             data: {
                 phase,
+                ...(this.duels?.id ? { duelId: this.duels.id } : {}),
                 you: this.fighterView(this.player),
                 opponent: this.fighterView(opponent),
                 ...extra,
@@ -169,14 +174,14 @@ class OnlineBattle {
     private async obGetResponse(op: LoadedPlayerRecord): Promise<string> {
         let dh: string;
         let loops = 0;
-        let done = false;
-
         await this.io.sln();
         await this.io.lw("`2Waiting`0.", 2);
         this.emitWaiting(op, false);
         do {
             op.reLoad();
-            if (!op.on_now) {
+            if (!op.on_now || this.duels?.ended) {
+                // A lethal strike can be queued before we begin polling.
+                if (this.duels?.ended && this.battleCoordinator.getWarMessage(this.player.Record)) break;
                 return "R";
             }
             if (await this.io.waitkey(0)) {
@@ -185,8 +190,10 @@ class OnlineBattle {
                 dh = "";
             }
             if (loops > 70 && dh === "R") {
+                const pending = this.duels && !this.duels.accepted;
+                this.duels?.end(pending ? 'withdrawn' : 'fled');
                 await this.log.logLine("``.`0" + this.player.name + " `2has been eluded by `0" + op.name + "`2.");
-                this.obSendResp(op, "R");
+                if (!this.duels) this.obSendResp(op, "R");
                 await this.io.sln();
                 return "ABORT";
             }
@@ -207,10 +214,7 @@ class OnlineBattle {
             }
             loops += 1;
             await this.io.mswait(600);
-            if (this.battleCoordinator.hasWarMessage(this.player.Record)) {
-                done = true;
-            }
-        } while (!done);
+        } while (!this.battleCoordinator.hasWarMessage(this.player.Record));
         const msg = await this.obReadMsg(this.player.Record, 'war');
         await this.io.sln();
         return msg || "";
@@ -243,7 +247,8 @@ class OnlineBattle {
             this.player.hp = 0;
             this.player.on_now = false;
             this.player.put();
-            this.io.events?.emitCombatEnd('defeat', op.name);
+            this.duels?.end('finished');
+            this.io.events?.emitCombatEnd('defeat', dispStr(op.name).trim());
             if (this.mods) await this.mods.observe('pvp.defeat', this.player);
             await this.io.moreNoMail();
             await this.io.deadScreen(op);
@@ -253,6 +258,9 @@ class OnlineBattle {
                 this.io.emitPrompt('rip_continue', [{ key: '\r', label: 'Continue' }]);
                 await this.io.getkey();
             }
+        } else {
+            // The peer reloads this record before choosing its next strike.
+            this.player.put();
         }
     }
 
@@ -263,14 +271,14 @@ class OnlineBattle {
             await this.io.sln();
             await this.io.sln("You run as fast as your legs will carry you!");
             await this.io.sln();
-            await this.io.moreNoMail();
+            await this.io.moreNoMail(this.duelView('more', op));
             return "ABORT";
         }
         if (waction === "R") {
             await this.io.lln("`0The sniveling " + op.name + " `0has run away.  Unfortunately, this battle is OVER.");
             await this.log.logLine("`0" + this.player.name + " `2& `0" + op.name + " `2had an uneventful online duel.");
             await this.io.sln();
-            await this.io.moreNoMail();
+            await this.io.moreNoMail(this.duelView('more', op));
             return "ABORT";
         }
         await this._onStruck(op, waction);
@@ -329,7 +337,8 @@ class OnlineBattle {
             await this.io.sln();
             const prevExp = this.player.exp;
             this.player.exp += parseInt(String(op.exp / 2), 10);
-            this.io.events?.emitCombatEnd('victory', op.name, goldGained, this.player.exp - prevExp);
+            this.duels?.end('finished');
+            this.io.events?.emitCombatEnd('victory', dispStr(op.name).trim(), goldGained, this.player.exp - prevExp);
             if (this.mods) await this.mods.observe('pvp.victory', this.player);
             this.battleCoordinator.doneOnlineBattle();
             this.player.put();
@@ -349,6 +358,7 @@ class OnlineBattle {
             await this.io.lw(" `0>`2");
             this.io.emitPrompt('battle_yell', [], 'line', undefined, this.duelView('battle_yell', op));
             const msg = "  " + await this.io.getstr();
+            if (this.duels?.ended) return;
             this.battleCoordinator.setBattleMessage(op.Record, msg + "\n");
             await this.io.sln();
             await this.io.sln();
@@ -368,7 +378,7 @@ class OnlineBattle {
         if (first) {
             await this.io.lln("`%** YOUR SKILL ALLOWS YOU TO ATTACK FIRST **");
             await this.io.sln();
-            await this.io.moreNoMail();
+            await this.io.moreNoMail(this.duelView('more', op));
         } else {
             await this.io.lln("`%** YOUR ENEMY STRIKES YOU FIRST **");
             if (action === undefined) {
@@ -381,7 +391,7 @@ class OnlineBattle {
         this.cantaunt = true;
         outer: while (true) {
             op.reLoad();
-            if (this.player.hp < 1 || op.hp < 1) {
+            if (this.duels?.ended || this.player.hp < 1 || op.hp < 1) {
                 break;
             }
             await this.io.lln("`2Your Hitpoints:`0 " + prettyInt(this.player.hp));
@@ -405,6 +415,7 @@ class OnlineBattle {
             ], undefined, undefined, this.duelView('online_battle_menu', op, { canYell: this.cantaunt }));
             ch = (await this.io.getkey()).toUpperCase();
             if (!this.rip && !this.modern) await this.io.sln(ch, 0);
+            if (this.duels?.ended) break;
             if (!await this.obGetMessage(op)) {
                 switch (ch) {
                     case "A":
@@ -415,9 +426,10 @@ class OnlineBattle {
                         break;
                     case "R":
                         this.obSendResp(op, "R");
+                        this.duels?.end('fled');
                         await this.io.sln();
                         await this.io.lln("`2You run like the dickens!  You manage to elude `0" + op.name + "`2!");
-                        this.io.events?.emitCombatEnd('flee', op.name);
+                        this.io.events?.emitCombatEnd('flee', dispStr(op.name).trim());
                         break outer;
                 }
             }
@@ -431,19 +443,18 @@ class OnlineBattle {
         if (this.rip) await this.io.showRip("ONLINE");
         await this.io.lln("`c`%** ONLINE BATTLE **", 29);
         await this.io.lln(this.io.divider(0, '`0'), 0);
-        if (this.battleCoordinator.hasFightLock(op.Record)) {
+        if (this.battleCoordinator.hasFightLock(op.Record) || (this.duels && !this.duels.challenge(op.Record))) {
             await this.io.sln();
             await this.io.sln("Sorry!  That user is currently already in battle.  Try again later.");
             await this.io.sln();
             await this.io.moreNoMail();
-            this.obCleanup();
             return;
         }
         this.battleCoordinator.setFightLock(this.player.Record, "");
-        // `o` mail is a special wake-up code consumed by Output/handleOnlineChallenge.
-        // It lets the challenged player get an immediate duel prompt even if they
-        // were in the middle of another screen when the challenge arrived.
-        await this.mail.mailTo(op.Record, "`o" + this.player.Record);
+        // Pair the wake-up with this invitation, including across reconnects.
+        const duelId = this.duels?.id;
+        const wakeup = "`o" + this.player.Record + (duelId ? ':' + duelId : '');
+        await this.mail.mailTo(op.Record, wakeup, { duelId });
         // DIFF: You got free full healing here!
         // this.player.hp = this.player.hp_max
         this.player.put();
@@ -453,7 +464,7 @@ class OnlineBattle {
             await this.io.sln();
             await this.io.sln("You decide you are really not ready for battle anyway.");
             await this.io.sln();
-            await this.io.moreNoMail();
+            await this.io.moreNoMail(this.duelView('more', op));
             this.obCleanup();
             return;
         }
@@ -461,15 +472,16 @@ class OnlineBattle {
         if (action[0] === "R") {
             await this.io.lln("`2You call out, but `0" + op.name + "`2 hides from you. ");
             await this.io.sln();
-            await this.io.moreNoMail();
+            await this.io.moreNoMail(this.duelView('more', op));
             this.obCleanup();
             return;
         }
+        op.reLoad();
         this.player.pvp_fights -= 1;
         await this.io.lln("`0" + op.name + " `2draws his " + op.weapon + " for battle!");
         await this.io.sln();
         this.io.events?.emitCombatEncounter({
-            name: op.name, hp: op.hp, str: op.str, weapon: op.weapon, isPlayer: true,
+            name: dispStr(op.name).trim(), hp: op.hp, str: op.str, weapon: op.weapon, isPlayer: true,
             classId: op.clss, sex: op.sex,
         });
         // The response channel returns either an immediate attack marker (`A`)
@@ -485,10 +497,10 @@ class OnlineBattle {
     // -------------------------------------------------------------------------
     // handleOnlineChallenge - called from Output.lw() for the `o mail code
     // -------------------------------------------------------------------------
-    async handleOnlineChallenge(oop: LoadedPlayerRecord): Promise<void> {
+    async handleOnlineChallenge(oop: LoadedPlayerRecord, id?: string): Promise<void> {
         let lwch: string;
 
-        if (!oop.on_now) {
+        if (!oop.on_now || (this.duels && !this.duels.matches(oop.Record, id))) {
             return;
         }
         if (this.rip) await this.io.showRip("ONLINE");
@@ -507,17 +519,24 @@ class OnlineBattle {
         } else {
             await this.io.lw("Do you accept? [`%N`2] : ", 2);
         }
+        this.duels?.present();
         this.io.emitPrompt('duel_accept', [
             { key: 'Y', label: 'Yes' },
             { key: 'N', label: 'No' },
         ], undefined, undefined, this.duelView('duel_accept', oop));
         lwch = (await this.io.getkey()).toUpperCase();
+        // A withdrawal or disconnect can occur while the question is on screen.
+        if (this.duels && !this.duels.matches(oop.Record, id)) {
+            this.obCleanup();
+            return;
+        }
         if (lwch !== "Y") {
             lwch = "N";
         }
         if (!this.modern) await this.io.sln(lwch);
         if (lwch === "N") {
             this.obSendResp(oop, "R");
+            this.duels?.end('declined');
             this.battleCoordinator.doneOnlineBattle();
             this.obCleanup();
             return;
@@ -527,12 +546,15 @@ class OnlineBattle {
         await this.io.sln();
         this.battleCoordinator.setFightLock(this.player.Record, "IN BATTLE\n");
         this.player.hp = this.player.hp_max;
+        this.player.put();
         this.io.foreground(15);
         this.io.events?.emitCombatEncounter({
-            name: oop.name, hp: oop.hp, str: oop.str, weapon: oop.weapon, isPlayer: true,
+            name: dispStr(oop.name).trim(), hp: oop.hp, str: oop.str, weapon: oop.weapon, isPlayer: true,
             classId: oop.clss, sex: oop.sex,
         });
-        if (random(10) < 5) {
+        const defenderFirst = random(10) < 5;
+        this.duels?.accept(defenderFirst);
+        if (defenderFirst) {
             await this.onBattle(oop, true);
         } else {
             this.obSendResp(oop, "A");

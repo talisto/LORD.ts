@@ -168,9 +168,10 @@ export interface DuelFighterView {
     sex?: string;
 }
 
-export type DuelViewPhase = 'duel_accept' | 'online_battle_wait' | 'online_battle_menu' | 'battle_yell';
+export type DuelViewPhase = 'duel_accept' | 'online_battle_wait' | 'online_battle_menu' | 'battle_yell' | 'more';
 
 export interface DuelViewData {
+    duelId?: string;
     phase: DuelViewPhase;
     you: DuelFighterView;
     opponent: DuelFighterView;
@@ -351,10 +352,20 @@ export interface RecoveryPromptView extends PromptViewBase {
     data: { phase: 'exhausted' | 'defeat' | 'fairy_alert' | 'fairy_release' | 'fairy_heal' };
 }
 
+/** One visible warrior in a clickable report roster. */
+export interface ReportRosterEntry {
+    record: number;
+    name: string;
+}
+
 // The topic identifies the report. All text stays in the normal output stream.
 export interface ReportPromptView extends PromptViewBase {
     kind: 'report';
-    data: { topic: 'online' | 'marriages' | 'statistics' | 'rankings' };
+    data: {
+        topic: 'online' | 'marriages' | 'statistics' | 'rankings';
+        /** Players available for selection when the report is an action list. */
+        roster?: ReportRosterEntry[];
+    };
 }
 
 export interface TavernGamePromptView extends PromptViewBase {
@@ -485,7 +496,7 @@ export interface PlayerEvent extends GameEventBase {
 /** Social interaction events. */
 export interface SocialEvent extends GameEventBase {
     category: 'social';
-    event: 'mail_received' | 'flirt' | 'marriage' | 'divorce';
+    event: 'mail_received' | 'mail_notice' | 'duel_challenge' | 'duel_status' | 'mail_opened' | 'flirt' | 'marriage' | 'divorce';
     details?: Record<string, unknown>;
 }
 
