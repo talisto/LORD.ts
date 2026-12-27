@@ -96,4 +96,24 @@ describe('Announcements', () => {
         expect(harness.context.storage.getLogCount('today')).toBe(firstLogCount);
         expect(harness.outputContains('cannot fit any more announcements today')).toBe(true);
     });
+
+    test('modern announcement confirmation stays on one logical line while legacy wraps it', async () => {
+        const confirmation = 'Are you sure you want to announce something?  It will appear to EVERYONE in the daily happenings.';
+        harness = TestHarness.create();
+        harness.context.uiMode.mode = 'modern';
+        harness.queueKeys('N');
+        await harness.context.display.announce();
+        const modernLines = harness.plainOutput.split(/\r?\n/);
+        expect(modernLines.some(line => line.includes(confirmation))).toBe(true);
+        expect(harness.plainOutput).not.toContain('EVERYONE in\r\n');
+        harness.cleanup();
+
+        harness = TestHarness.create();
+        harness.queueKeys('N');
+        await harness.context.display.announce();
+        const legacyLines = harness.plainOutput.split(/\r?\n/);
+        expect(legacyLines.some(line => line.includes(confirmation))).toBe(false);
+        expect(legacyLines.some(line => line.includes('EVERYONE in'))).toBe(true);
+        expect(legacyLines.some(line => line.includes('the daily happenings.'))).toBe(true);
+    });
 });

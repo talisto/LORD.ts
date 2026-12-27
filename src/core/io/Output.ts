@@ -272,8 +272,13 @@ export class Output {
         if (str !== "") {
             if (wrap) {
                 const availWidth = this.wrapWidth(indent);
-                if (availWidth >= 10 && dispLen(str) > availWidth) {
-                    const lines = wordWrap(str, availWidth);
+                const explicitBreak = str.includes('`n');
+                const widthWrap = !this.modern && availWidth >= 10 && dispLen(str) > availWidth;
+                // Modern clients wrap prose to their own panel width.
+                // Keep legacy terminals hard-wrapped for byte-for-byte output;
+                // only honour explicit newline codes here in Modern mode.
+                if (explicitBreak || widthWrap) {
+                    const lines = wordWrap(str, this.modern ? Number.MAX_SAFE_INTEGER : availWidth);
                     for (let i = 0; i < lines.length; i++) {
                         this.sw(lines[i], indent);
                         this.sw("\r\n");
@@ -349,8 +354,10 @@ export class Output {
             wrap = false;
         }
         if (wrap) {
+            // Modern clients wrap prose to their own panel width. Keep legacy
+            // terminals hard-wrapped; lw() still expands explicit `n codes.
             const availWidth = this.wrapWidth(indent);
-            if (availWidth >= 10 && dispLen(str) > availWidth) {
+            if (!this.modern && availWidth >= 10 && dispLen(str) > availWidth) {
                 const lines = wordWrap(str, availWidth);
                 for (let i = 0; i < lines.length; i++) {
                     await this.lw(lines[i], indent, ext);
@@ -606,6 +613,16 @@ export class Output {
 
         if (!more) {
             this.morechk = false;
+        }
+        if (this.modern && fname.startsWith('LEVEL')) {
+            // Trainer level speeches are pre-wrapped for an 80-column terminal.
+            // Modern clients wrap the panel instead, so emit one logical quote.
+            const indent = /^\s*/.exec(lines.find(line => line.trim()) ?? '')?.[0] ?? '';
+            const joined = lines.map(line => line.trim()).filter(Boolean).join(' ');
+            await this.lln(indent + joined, 0, undefined, false);
+            this.morechk = mc;
+            this.curlinenum = 1;
+            return;
         }
         for (let i = 0; i < lines.length; i++) {
             await this.lln(lines[i], 0, undefined, false);

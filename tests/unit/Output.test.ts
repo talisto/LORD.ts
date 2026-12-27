@@ -217,5 +217,74 @@ describe('Output', () => {
             await output.showTxt('BANK');
             expect(printSpy).not.toHaveBeenCalled();
         });
+
+        test('joins pre-wrapped trainer level prose into one Modern line while legacy keeps it split', async () => {
+            (output as unknown as { _uiMode: { mode: string } })._uiMode.mode = 'modern';
+            (output as unknown as { _shared: { txtindex: Record<string, string[]> } })._shared.txtindex = {
+                LEVEL1MALE: ['  "Hello there, traveler.', '  Continue your journey."'],
+            };
+            output.morechk = false;
+
+            await output.showTxt('LEVEL1MALE');
+            const modern = printSpy.mock.calls.map(call => call[0]).join('');
+            expect(modern).toContain('  "Hello there, traveler. Continue your journey."\r\n');
+            expect(modern).not.toContain('traveler.\r\n');
+
+            printSpy.mockClear();
+            (output as unknown as { _uiMode: { mode: string } })._uiMode.mode = 'ansi';
+            await output.showTxt('LEVEL1MALE');
+            const legacy = printSpy.mock.calls.map(call => call[0]).join('');
+            expect(legacy).toContain('  "Hello there, traveler.\r\n');
+            expect(legacy).toContain('  Continue your journey."\r\n');
+        });
+    });
+
+    describe('Modern line wrapping', () => {
+        const longLine = 'Are you sure you want to announce something?  It will appear to EVERYONE in the daily happenings.';
+
+        beforeEach(() => {
+            mockSession.cols = 40;
+            output.morechk = false;
+        });
+
+        test('sln leaves prose unwrapped in Modern mode and keeps legacy wrapping', async () => {
+            const mode = (output as unknown as { _uiMode: { mode: string } })._uiMode;
+            mode.mode = 'modern';
+            await output.sln(longLine);
+            const modern = printSpy.mock.calls.map(call => call[0]).join('');
+            expect(modern).toBe('  ' + longLine + '\r\n');
+
+            printSpy.mockClear();
+            mode.mode = 'ansi';
+            await output.sln(longLine);
+            const legacy = printSpy.mock.calls.map(call => call[0]).join('');
+            expect(legacy).not.toContain(longLine);
+            expect(legacy.split('\r\n').filter(Boolean).length).toBeGreaterThan(1);
+        });
+
+        test('lln leaves prose unwrapped in Modern mode and keeps legacy wrapping', async () => {
+            const mode = (output as unknown as { _uiMode: { mode: string } })._uiMode;
+            mode.mode = 'modern';
+            await output.lln(longLine);
+            const modern = printSpy.mock.calls.map(call => call[0]).join('');
+            expect(modern).toContain(longLine);
+
+            printSpy.mockClear();
+            mode.mode = 'ansi';
+            await output.lln(longLine);
+            const legacy = printSpy.mock.calls.map(call => call[0]).join('');
+            expect(legacy).not.toContain(longLine);
+            expect(legacy.split('\r\n').filter(Boolean).length).toBeGreaterThan(1);
+        });
+
+        test('lln still expands explicit backtick newlines in Modern mode', async () => {
+            (output as unknown as { _uiMode: { mode: string } })._uiMode.mode = 'modern';
+            await output.lln('`2First line`nSecond line');
+            const printed = printSpy.mock.calls.map(call => call[0]).join('');
+            expect(printed).toContain('First line');
+            expect(printed).toContain('Second line');
+            expect(printed.split('\r\n').filter(line => line.includes('First line')).length).toBe(1);
+            expect(printed).toMatch(/First line\r\n/);
+        });
     });
 });
