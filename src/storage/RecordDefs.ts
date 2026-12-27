@@ -7,6 +7,9 @@
  * to read/write records and to supply default values for missing fields.
  */
 
+/** Player `time` sentinel: never played in the current round. */
+export const NEVER_PLAYED_GAME_DAY = 2147483648;
+
 /**
  * Represents a field definition in a record structure.
  * Used to define the schema for player records, state, weapons, etc.
@@ -163,7 +166,7 @@ export const Player_Def: RecordDef = [
 		prop:'time',
 		name:'Day # Last On',
 		type:'Integer',
-		def:2147483648  // Sentinel: 2^31 means "never played this cycle" (exceeds any valid game day)
+		def:NEVER_PLAYED_GAME_DAY  // Sentinel: 2^31 means "never played this cycle" (exceeds any valid game day; cleanup treats it as day 0)
 	},
 	{
 		prop:'arm',

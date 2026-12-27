@@ -337,6 +337,78 @@ describe('DailyMaint', () => {
             expect(kept?.real_name).toBe('RecentOneXp');
         });
 
+        test('treats the never-played sentinel as day 0 for inactivity deletion', async () => {
+            harness = TestHarness.create();
+            restoreRunDailyMaint();
+            harness.context.dailyMaint.setIgmMaintHook(async () => {});
+            useStoredPlayers();
+
+            harness.context.settings.delete_days = 15;
+            harness.context.settings.del_1xp = false;
+
+            harness.context.state!.days = 14;
+            const withinGrace = createStoredPlayer({
+                name: 'SentinelGrace',
+                real_name: 'SentinelGrace',
+                exp: 100,
+                drag_kills: 1,
+                on_now: false,
+                time: 2147483648,
+            });
+            harness.queueKeys('\r');
+            await harness.context.dailyMaint.runDailyMaint();
+            expect((harness.context.storage.getPlayer(withinGrace.Record) as LoadedPlayerRecord | null)?.name).toBe('SentinelGrace');
+
+            harness.context.state!.days = 15;
+            const pastGrace = createStoredPlayer({
+                name: 'SentinelGone',
+                real_name: 'SentinelGone',
+                exp: 100,
+                drag_kills: 1,
+                on_now: false,
+                time: 2147483648,
+            });
+            harness.queueKeys('\r');
+            await harness.context.dailyMaint.runDailyMaint();
+            expect((harness.context.storage.getPlayer(pastGrace.Record) as LoadedPlayerRecord | null)?.name).toBe('X');
+        });
+
+        test('applies the 1 XP grace period to the never-played sentinel from day 0', async () => {
+            harness = TestHarness.create();
+            restoreRunDailyMaint();
+            harness.context.dailyMaint.setIgmMaintHook(async () => {});
+            useStoredPlayers();
+
+            harness.context.settings.del_1xp = true;
+            harness.context.settings.del_1xp_days = 7;
+
+            harness.context.state!.days = 6;
+            const withinGrace = createStoredPlayer({
+                name: 'OneXpGrace',
+                real_name: 'OneXpGrace',
+                exp: 1,
+                drag_kills: 0,
+                on_now: false,
+                time: 2147483648,
+            });
+            harness.queueKeys('\r');
+            await harness.context.dailyMaint.runDailyMaint();
+            expect((harness.context.storage.getPlayer(withinGrace.Record) as LoadedPlayerRecord | null)?.name).toBe('OneXpGrace');
+
+            harness.context.state!.days = 7;
+            const pastGrace = createStoredPlayer({
+                name: 'OneXpGone',
+                real_name: 'OneXpGone',
+                exp: 1,
+                drag_kills: 0,
+                on_now: false,
+                time: 2147483648,
+            });
+            harness.queueKeys('\r');
+            await harness.context.dailyMaint.runDailyMaint();
+            expect((harness.context.storage.getPlayer(pastGrace.Record) as LoadedPlayerRecord | null)?.name).toBe('X');
+        });
+
         test('deletes 1 XP players on the next cleanup when del_1xp_days is 0', async () => {
             harness = TestHarness.create();
             restoreRunDailyMaint();

@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Inactivity cleanup now treats the `time` "never played this cycle" sentinel (`2147483648`, set on round reset and legacy records) as game day `0` for `delete_days` and `del_1xp_days` checks. Players who have not logged in since a round reset are no longer permanently exempt from inactivity deletion.
+
 - Added `delete_warning_days` (`LORD_DELETE_WARNING_DAYS`, default `3`) to configure how many days before an inactivity deletion the web notification worker sends an opt-in warning email; `0` disables warnings.
 
 - Added `del_1xp_days` (`LORD_DEL_1XP_DAYS`) to set a separate inactivity grace period for deleting 1 XP players during daily maintenance. `0` keeps the existing behavior of deleting them at the next cleanup.

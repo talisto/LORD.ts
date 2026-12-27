@@ -19,6 +19,7 @@ import type Player from './Player';
 import { GameExitError } from './GameExitError';
 import { HiddenPlayerPolicy } from './HiddenPlayerPolicy';
 import { InactiveResurrectionPolicy } from './InactiveResurrectionPolicy';
+import { NEVER_PLAYED_GAME_DAY } from '@lordts/storage/RecordDefs';
 import { recordWinner } from './WinnerHistory';
 import { sendGameOverNotification } from './net/AdminNotify';
 import type { IStorage } from '@lordts/storage/IStorage';
@@ -281,6 +282,8 @@ class DailyMaint {
         spreadInactiveResurrections: boolean,
     ): Promise<void> {
         const del1xpGraceDays = this.settings.del_1xp_days ?? 0;
+        // The "never played this cycle" sentinel counts as the start of the round for cleanup.
+        const lastPlayedDay = pl.time >= NEVER_PLAYED_GAME_DAY ? 0 : pl.time;
         if (pl.name === 'X') {
             HiddenPlayerPolicy.unhidePlayer(this.storage, pl.Record);
             if (this.state.married_to_seth === i) {
@@ -297,7 +300,7 @@ class DailyMaint {
             && this.settings.del_1xp
             && pl.exp === 1
             && pl.drag_kills === 0
-            && (del1xpGraceDays <= 0 || pl.time < (this.state.days - del1xpGraceDays))
+            && (del1xpGraceDays <= 0 || lastPlayedDay < (this.state.days - del1xpGraceDays))
         ) {
             HiddenPlayerPolicy.unhidePlayer(this.storage, pl.Record);
             pl.name = 'X';
@@ -313,7 +316,7 @@ class DailyMaint {
                 this.storage.releaseNpcMarriage('violet');
             }
         }
-        else if (!pl.is_npc && this.settings.delete_days > 0 && pl.time < (this.state.days - this.settings.delete_days)) {
+        else if (!pl.is_npc && this.settings.delete_days > 0 && lastPlayedDay < (this.state.days - this.settings.delete_days)) {
             if (this.settings.inactive_player_policy === 'hide') {
                 HiddenPlayerPolicy.hidePlayer(this.storage, pl.Record, this.state.days, 'inactive');
             } else {
