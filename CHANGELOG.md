@@ -7,6 +7,8 @@ originally created by Seth Able Robinson.
 
 ## Unreleased
 
+- Added `AuthManager.logout(token)` to revoke a session for shared single-sign-on sign-out.
+
 - Online duels pair the participants using a unique invitation ID. Modern sessions receive private activity, acceptance, initiative, turn and end events. Withdrawn and disconnected invitations expire even at the acceptance prompt. ANSI and RIP retain their existing combat commands and pacing.
 
 - Surviving a duel hit saves the new HP before the next exchange. Remote strikes refresh the HUD, including at defeat.

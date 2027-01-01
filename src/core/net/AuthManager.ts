@@ -317,6 +317,13 @@ export class AuthManager {
 
     // ── Session management ───────────────────────────────────────────
 
+    /** Revoke a session token (web logout). */
+    logout(token: string): void {
+        if (!token) return;
+        this.sessions.delete(token);
+        this.storage.authDeleteSession(token);
+    }
+
     createSession(username: string): string {
         const token = this.generateToken();
         const now = Date.now();

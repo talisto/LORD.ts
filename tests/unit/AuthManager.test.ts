@@ -73,6 +73,16 @@ describe('AuthManager', () => {
         }
     });
 
+    test('revokes a session on logout', () => {
+        const auth = makeAuthManager();
+        expect(auth.createUser('LogoutUser', 'pw')).toBe(true);
+        const token = auth.createSession('LogoutUser');
+        expect(auth.validateSession(token)).not.toBeNull();
+        auth.logout(token);
+        expect(auth.validateSession(token)).toBeNull();
+        auth.logout('');
+    });
+
     test('tracks required-email account status and updates it when email is set', () => {
         const auth = new AuthManager(new SqliteStorage(':memory:'), { requireEmail: true });
 
